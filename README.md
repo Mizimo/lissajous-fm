@@ -8,8 +8,8 @@ Two independent keyboard voices drive the horizontal (X) and vertical (Y) axes f
 
 ## Interactive Guides
 
-- [`docs/concepts.html`](docs/concepts.html) — interactive Web Audio & Canvas walkthrough (frequency, interval ratios, Lissajous plotting, cents detune, and 2-op FM synthesis).
-- [`docs/architecture.html`](docs/architecture.html) — clickable 7-subpatch signal flow explorer.
+- [Interactive Concepts (`docs/concepts.html`)](https://mizimo.github.io/lissajous-fm/concepts.html) — live Web Audio & Canvas walkthrough (frequency, interval ratios, Lissajous plotting, cents detune, and 2-op FM synthesis).
+- [Subpatch Architecture Explorer (`docs/architecture.html`)](https://mizimo.github.io/lissajous-fm/architecture.html) — clickable 7-subpatch signal flow explorer.
 - [`docs/architecture.md`](docs/architecture.md) — subpatch I/O reference and implementation notes.
 
 ## Visual Behavior
