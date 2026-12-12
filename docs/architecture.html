@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Subpatch Architecture — lissajous-fm</title>
+<style>
+  :root {
+    --bg: #f8f9fc;
+    --surface: #ffffff;
+    --ink: #1c202a;
+    --muted: #586174;
+    --line: #dfe4ee;
+    --purple: #5b4bd6;
+    --purple-soft: #f3f1fd;
+    --violet: #7c45c8;
+    --rose: #c8376c;
+    --rose-deep: #a82658;
+    --rose-soft: #fdf2f6;
+    --teal: #0d8578;
+    --teal-deep: #09665c;
+    --teal-soft: #eefaf7;
+    --amber: #b86b14;
+    --amber-soft: #fdf7ec;
+    --radius: 14px;
+    --shadow: 0 4px 18px rgba(24, 32, 54, 0.05);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0 18px 64px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    font-size: 14.2px;
+    line-height: 1.65;
+  }
+  .wrap { max-width: 1100px; margin: 0 auto; }
+
+  /* Top Navigation */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 22px;
+  }
+  .brand {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .nav-links { display: flex; gap: 6px; flex-wrap: wrap; }
+  .nav-links a {
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 8px;
+    transition: background 0.14s, color 0.14s;
+  }
+  .nav-links a:hover { background: #eceff6; color: var(--ink); }
+  .nav-links a.current { background: var(--purple-soft); color: var(--purple); }
+
+  header.hero {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    margin-bottom: 18px;
+  }
+  .hero-copy { max-width: 780px; }
+  h1 { margin: 0 0 6px; font-size: 26px; font-weight: 750; letter-spacing: -0.02em; }
+  .hero p { margin: 0; color: var(--muted); font-size: 14.3px; }
+  .mode-btn {
+    border: 1px solid #cfd6e4;
+    background: #fff;
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12.6px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.14s;
+    white-space: nowrap;
+  }
+  .mode-btn:hover { border-color: var(--purple); color: var(--purple); }
+  .mode-btn.active { background: var(--purple); color: #fff; border-color: var(--purple); }
+
+  /* Sticky Tabs */
+  nav.tabs {
+    position: sticky;
+    top: 10px;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(10px);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 8px 10px;
+    box-shadow: var(--shadow);
+    margin-bottom: 20px;
+  }
+  .tab-btn {
+    font-family: inherit;
+    border: 1px solid transparent;
+    background: #f2f4f9;
+    color: #3a4354;
+    font-size: 12.5px;
+    font-weight: 650;
+    padding: 6px 11px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.14s;
+  }
+  .tab-btn:hover { background: #e6eaf4; color: var(--ink); }
+  .tab-btn.active { background: var(--purple); color: #fff; }
+  .tab-btn.t-rose.active { background: var(--rose); }
+  .tab-btn.t-teal.active { background: var(--teal); }
+  .tab-btn.t-amber.active { background: var(--amber); }
+
+  /* Module Cards */
+  section.mod-card {
+    display: none;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 24px 26px;
+    box-shadow: var(--shadow);
+    margin-bottom: 20px;
+  }
+  section.mod-card.active { display: block; }
+  body.show-all section.mod-card { display: block; }
+
+  .mod-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 10px;
+  }
+  .mod-pill {
+    font-size: 11.4px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 3px 10px;
+    border-radius: 6px;
+  }
+  .pill-purple { background: var(--purple-soft); color: var(--purple); }
+  .pill-rose { background: var(--rose-soft); color: var(--rose); }
+  .pill-teal { background: var(--teal-soft); color: var(--teal); }
+  .pill-amber { background: var(--amber-soft); color: var(--amber); }
+
+  .stat-chip {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11.6px;
+    background: #f2f4f9;
+    color: #3f4a5e;
+    padding: 3px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--line);
+  }
+  h2 { margin: 0 0 8px; font-size: 20px; font-weight: 700; letter-spacing: -0.01em; }
+  h3 { margin: 16px 0 8px; font-size: 14.8px; font-weight: 700; color: var(--ink); }
+  .lead {
+    margin: 0 0 16px;
+    padding: 10px 14px;
+    border-radius: 0 8px 8px 0;
+    background: var(--purple-soft);
+    border-left: 3px solid var(--purple);
+    font-size: 13.8px;
+  }
+  .lead.rose { background: var(--rose-soft); border-left-color: var(--rose); }
+  .lead.teal { background: var(--teal-soft); border-left-color: var(--teal); }
+  .lead.amber { background: var(--amber-soft); border-left-color: var(--amber); }
+
+  .svg-box {
+    background: #fcfdff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    margin: 12px 0 18px;
+    overflow-x: auto;
+  }
+  .svg-box svg { display: block; width: 100%; height: auto; margin: 0 auto; }
+  .sub-svg-wrap { max-width: 680px; margin: 0 auto; }
+  .clickable-node { cursor: pointer; transition: filter 0.14s ease; }
+  .clickable-node:hover { filter: brightness(1.06) drop-shadow(0 3px 8px rgba(30, 40, 80, 0.22)); }
+
+  .grid-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 18px;
+    align-items: start;
+  }
+  @media (max-width: 820px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  table.io {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12.8px;
+    margin: 6px 0 12px;
+  }
+  table.io th {
+    background: #f3f5f9;
+    color: #2f3747;
+    font-weight: 700;
+    text-align: left;
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+  }
+  table.io td {
+    padding: 7px 10px;
+    border: 1px solid var(--line);
+    vertical-align: top;
+  }
+  code {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11.8px;
+    background: #eef1f7;
+    color: #27324b;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+  ul.notes {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    color: var(--muted);
+    font-size: 13.4px;
+  }
+  ul.notes li { margin-bottom: 6px; }
+  ul.notes strong { color: var(--ink); }
+
+  figure.cap {
+    margin: 12px 0 0;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    overflow: hidden;
+    background: #fff;
+  }
+  figure.cap img { display: block; width: 100%; height: auto; }
+  figure.cap figcaption {
+    padding: 8px 12px;
+    font-size: 12.2px;
+    color: var(--muted);
+    background: #fafbfd;
+    border-top: 1px solid var(--line);
+  }
+
+  .theme-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 10px;
+    margin: 12px 0 16px;
+  }
+  @media (max-width: 780px) { .theme-grid { grid-template-columns: repeat(2, 1fr); } }
+  .swatch {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 12px;
+    background: #fafbfd;
+  }
+  .swatch-bar {
+    height: 36px;
+    border-radius: 7px;
+    margin-bottom: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .swatch-dot { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.8); }
+  .swatch-name { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: 12.8px; font-weight: 700; }
+  .swatch-meta { font-size: 11.6px; color: var(--muted); margin-top: 2px; }
+
+  footer.foot {
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 12.6px;
+    color: var(--muted);
+  }
+  footer.foot a { color: var(--purple); text-decoration: none; font-weight: 600; }
+  footer.foot a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="topbar">
+    <a class="brand" href="https://github.com/Mizimo/lissajous-fm">lissajous-fm</a>
+    <div class="nav-links">
+      <a href="https://github.com/Mizimo/lissajous-fm">Repository</a>
+      <a href="concepts.html">Interactive Concepts</a>
+      <a href="architecture.html" class="current">Subpatch Architecture</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="hero-copy">
+      <h1>Subpatch Architecture Explorer</h1>
+      <p>Interactive reference for <code>lissajous_fm.maxpat</code>. Click any tab below—or click a colored subpatch block in the top-level signal flow diagram—to inspect its internal routing, inlets/outlets, and Max 9 design choices.</p>
+    </div>
+    <button id="toggleAll" class="mode-btn">Show All Modules</button>
+  </header>
+
+  <nav class="tabs" id="tabBar">
+    <button class="tab-btn active" data-tab="overview">Overview</button>
+    <button class="tab-btn" data-tab="pitch">1. pitch_ctrl</button>
+    <button class="tab-btn" data-tab="env">2. env_adsr</button>
+    <button class="tab-btn t-rose" data-tab="fm">3. fm_synth</button>
+    <button class="tab-btn t-rose" data-tab="delay">4. stereo_delay</button>
+    <button class="tab-btn t-teal" data-tab="stage">5. stage_3d</button>
+    <button class="tab-btn t-teal" data-tab="a3d">6. audio_to_3d</button>
+    <button class="tab-btn t-amber" data-tab="themes">7. themes</button>
+  </nav>
+
+  <!-- ==================== OVERVIEW ==================== -->
+  <section class="mod-card active" id="tab-overview">
+    <div class="mod-head">
+      <span class="mod-pill pill-purple">System Map</span>
+      <span class="stat-chip">Main Patch + 7 Subpatches · Zero External Packages</span>
+    </div>
+    <h2>Top-Level Signal Flow (Input → Generate → Output)</h2>
+    <p class="lead">Performance controls sit in three top-level columns while DSP and Jitter mechanics live inside seven dedicated subpatches. All wireless messages use the <code>lis_*</code> namespace, and audio initializes silently until the user enables <code>ezdac~</code>.</p>
+
+    <div class="svg-box">
+      <svg viewBox="0 0 1000 622" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif">
+        <defs>
+          <marker id="ar-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#5b4bd6"/></marker>
+          <marker id="ar-s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#c8376c"/></marker>
+          <marker id="ar-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#0d8578"/></marker>
+          <marker id="ar-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#b86b14"/></marker>
+        </defs>
+
+        <!-- Columns -->
+        <rect x="10" y="10" width="292" height="564" rx="12" fill="#f7f6fd" stroke="#d8d2f4" stroke-width="1.3"/>
+        <text x="24" y="34" font-size="13" font-weight="700" fill="#4434ad">01 / Input: Pitch, Tuning &amp; Phase</text>
+
+        <rect x="322" y="10" width="336" height="564" rx="12" fill="#fdf6f9" stroke="#f0cfe0" stroke-width="1.3"/>
+        <text x="336" y="34" font-size="13" font-weight="700" fill="#a82658">02 / Generate &amp; Audio Out</text>
+
+        <rect x="678" y="10" width="312" height="564" rx="12" fill="#f3fbf9" stroke="#bfe5de" stroke-width="1.3"/>
+        <text x="692" y="34" font-size="13" font-weight="700" fill="#0b6b61">03 / Video Out: 3D Stage &amp; Mesh</text>
+
+        <!-- COL 1 -->
+        <rect x="24" y="48" width="264" height="44" rx="8" fill="#fff" stroke="#c8bef0" stroke-width="1.2"/>
+        <text x="34" y="66" font-size="11" font-weight="700" fill="#1e222b">Interval Presets: Oct / 5th / Maj3 / Tri / Uni</text>
+        <text x="34" y="83" font-size="9.5" fill="#565e6d" font-family="ui-monospace, Menlo, monospace">60 72 / 60 67 / 60 64 / 60 66 / 60 60</text>
+
+        <rect x="24" y="106" width="264" height="42" rx="8" fill="#fff" stroke="#c8bef0" stroke-width="1.2"/>
+        <text x="34" y="124" font-size="11.2" font-weight="700" fill="#1e222b">Voice X (kslider · Horizontal Axis)</text>
+        <text x="34" y="140" font-size="10" fill="#565e6d">MIDI 48–84 · Solo X draws horizontal line</text>
+
+        <rect x="24" y="160" width="264" height="42" rx="8" fill="#fff" stroke="#c8bef0" stroke-width="1.2"/>
+        <text x="34" y="178" font-size="11.2" font-weight="700" fill="#1e222b">Voice Y (kslider · Vertical Axis)</text>
+        <text x="34" y="194" font-size="10" fill="#565e6d">MIDI 48–84 · Solo Y draws vertical line</text>
+
+        <rect x="24" y="214" width="264" height="42" rx="8" fill="#fff" stroke="#c8bef0" stroke-width="1.2"/>
+        <text x="34" y="232" font-size="11.2" font-weight="700" fill="#1e222b">Detune (cents): 0. / +1.96 / -13.69</text>
+        <text x="34" y="248" font-size="10" fill="#565e6d">Constant ratio offset across all octaves</text>
+
+        <g class="clickable-node" data-jump="pitch">
+          <rect x="24" y="276" width="264" height="64" rx="10" fill="#5b4bd6"/>
+          <text x="36" y="298" font-size="12.5" font-weight="700" fill="#fff">1.  p pitch_ctrl  (click to inspect)</text>
+          <text x="36" y="315" font-size="10" fill="#ece9ff" font-family="ui-monospace, Menlo, monospace">t b i → mtof(MIDI + cents / 100.)</text>
+          <text x="36" y="330" font-size="9.8" fill="#dcd6ff">Independent triggers: s lis_trig_x / y</text>
+        </g>
+
+        <rect x="24" y="362" width="124" height="30" rx="6" fill="#fff" stroke="#5b4bd6" stroke-width="1.3"/>
+        <text x="35" y="381" font-size="11" font-weight="700" fill="#4434ad" font-family="ui-monospace, Menlo, monospace">X Hz (261.63)</text>
+        <rect x="164" y="362" width="124" height="30" rx="6" fill="#fff" stroke="#5b4bd6" stroke-width="1.3"/>
+        <text x="175" y="381" font-size="11" font-weight="700" fill="#4434ad" font-family="ui-monospace, Menlo, monospace">Y Hz (392.00)</text>
+
+        <rect x="24" y="476" width="264" height="64" rx="8" fill="#fff" stroke="#b86b14" stroke-width="1.3" stroke-dasharray="4 2"/>
+        <text x="36" y="497" font-size="11.2" font-weight="700" fill="#8f510b">Phase Sync (0° / 90°)</text>
+        <text x="36" y="514" font-size="10" fill="#565e6d">0°: diagonal (X=Y) · 90°: circle (X²+Y²=1)</text>
+        <text x="36" y="530" font-size="9.8" fill="#8f510b" font-family="ui-monospace, Menlo, monospace">s lis_phase → cycle~ reset 0. / 0.25</text>
+
+        <!-- COL 2 -->
+        <rect x="336" y="48" width="308" height="50" rx="8" fill="#fff" stroke="#ebb8d0" stroke-width="1.2"/>
+        <text x="348" y="68" font-size="11" font-weight="700" fill="#1e222b">Shared function (1200 ms) + Hold X / Hold Y</text>
+        <text x="348" y="85" font-size="10" fill="#565e6d">Read via r lis_fn_bang · Hold defaults OFF (0)</text>
+
+        <g class="clickable-node" data-jump="env">
+          <rect x="336" y="116" width="308" height="54" rx="10" fill="#7c45c8"/>
+          <text x="348" y="137" font-size="12.5" font-weight="700" fill="#fff">2.  p env_adsr  (click to inspect)</text>
+          <text x="348" y="154" font-size="9.5" fill="#f0e8ff" font-family="ui-monospace, Menlo, monospace">r lis_trig_x/y → gate 2 → line~ + Hold</text>
+        </g>
+
+        <rect x="336" y="186" width="236" height="52" rx="8" fill="#fff" stroke="#ebb8d0" stroke-width="1.2"/>
+        <text x="348" y="206" font-size="11" font-weight="700" fill="#1e222b">Ratio H: 1. / 2. / 3. / 1.414</text>
+        <text x="348" y="226" font-size="11" font-weight="700" fill="#1e222b">FM Depth I: 0.0 – 4.0 (default 0.45)</text>
+
+        <g class="clickable-node" data-jump="fm">
+          <rect x="336" y="264" width="308" height="72" rx="10" fill="#c8376c"/>
+          <text x="348" y="286" font-size="12.5" font-weight="700" fill="#fff">3.  p fm_synth  (click to inspect)</text>
+          <text x="348" y="303" font-size="10" fill="#ffe6ef">Symmetric 2-Op linear FM (β = I / H)</text>
+          <text x="348" y="319" font-size="9.8" fill="#fff3c9" font-weight="700">Pre-delay Dry X~, Y~ tap feeds audio_to_3d</text>
+        </g>
+
+        <g class="clickable-node" data-jump="delay">
+          <rect x="336" y="388" width="228" height="68" rx="10" fill="#a82658"/>
+          <text x="348" y="409" font-size="12.5" font-weight="700" fill="#fff">4.  p stereo_delay  (inspect)</text>
+          <text x="348" y="426" font-size="10" fill="#ffe4ee">Center mix (X+Y)*0.5 → 240 / 360 ms</text>
+          <text x="348" y="442" font-size="9.2" fill="#ffd4e5" font-family="ui-monospace, Menlo, monospace">fb 0.35 → *~ 0.42 → clip~ ±0.95</text>
+        </g>
+
+        <rect x="574" y="400" width="70" height="44" rx="7" fill="#fff" stroke="#c8376c" stroke-width="1.2"/>
+        <text x="592" y="418" font-size="10.2" font-weight="700" fill="#a82658">Echo</text>
+        <text x="593" y="435" font-size="11" font-weight="700" fill="#1e222b" font-family="ui-monospace, Menlo, monospace">0.32</text>
+
+        <rect x="336" y="482" width="194" height="58" rx="8" fill="#fff" stroke="#c8376c" stroke-width="1.5"/>
+        <text x="348" y="503" font-size="11.2" font-weight="700" fill="#1e222b">live.gain~ → ezdac~</text>
+        <text x="348" y="520" font-size="9.8" fill="#565e6d">Max 0.0 dB (default -14 dB)</text>
+        <text x="348" y="533" font-size="9.5" fill="#565e6d">Centered mono image on solo</text>
+
+        <rect x="540" y="482" width="104" height="58" rx="8" fill="#fff" stroke="#8a93a2" stroke-width="1.2"/>
+        <text x="548" y="502" font-size="10.2" font-weight="700" fill="#323842">Silent Startup</text>
+        <text x="548" y="518" font-size="9.2" fill="#565e6d">Manual DSP</text>
+        <text x="548" y="532" font-size="9.2" fill="#565e6d">Hold init OFF</text>
+
+        <!-- COL 3 -->
+        <rect x="692" y="48" width="284" height="44" rx="8" fill="#fff" stroke="#e8c391" stroke-width="1.2"/>
+        <text x="704" y="66" font-size="11" font-weight="700" fill="#1e222b">Theme Selector (4 Palettes)</text>
+        <text x="704" y="83" font-size="10" fill="#565e6d" font-family="ui-monospace, Menlo, monospace">sakura / aurora / peach / prism</text>
+
+        <g class="clickable-node" data-jump="themes">
+          <rect x="692" y="110" width="284" height="56" rx="10" fill="#b86b14"/>
+          <text x="704" y="132" font-size="12.5" font-weight="700" fill="#fff">7.  p themes  (click to inspect)</text>
+          <text x="704" y="149" font-size="9.4" fill="#fff5e6" font-family="ui-monospace, Menlo, monospace">route → lis_world / line / pts / ghost</text>
+        </g>
+
+        <rect x="692" y="184" width="284" height="40" rx="8" fill="#fff" stroke="#9cd8cd" stroke-width="1.2"/>
+        <text x="704" y="201" font-size="10.8" font-weight="700" fill="#1e222b">Stage / Auto Rotate / Camera</text>
+        <text x="704" y="216" font-size="9.8" fill="#565e6d">reset (0,0,0 front) · 3d (20,-26,0 angled)</text>
+
+        <g class="clickable-node" data-jump="stage">
+          <rect x="692" y="240" width="284" height="64" rx="10" fill="#0d8578"/>
+          <text x="704" y="261" font-size="12.5" font-weight="700" fill="#fff">5.  p stage_3d  (click to inspect)</text>
+          <text x="704" y="278" font-size="10" fill="#e0fffb" font-family="ui-monospace, Menlo, monospace">jit.world lissajous (@fsaa 1)</text>
+          <text x="704" y="294" font-size="9.8" fill="#c7f5ef">jit.gl.handle → sendrender (flicker-free)</text>
+        </g>
+
+        <g class="clickable-node" data-jump="a3d">
+          <rect x="692" y="382" width="284" height="78" rx="10" fill="#09665c"/>
+          <text x="704" y="403" font-size="12.5" font-weight="700" fill="#fff">6.  p audio_to_3d  (click to inspect)</text>
+          <text x="704" y="420" font-size="10" fill="#e0fffb" font-family="ui-monospace, Menlo, monospace">jit.catch~ 3 (X~, Y~, sig~ 0.) @mode 3</text>
+          <text x="704" y="436" font-size="9.6" fill="#c7f5ef">3-layer jit.gl.mesh (Z: +0.025 / 0 / -0.055)</text>
+          <text x="704" y="451" font-size="9.6" fill="#c7f5ef">Perspective scale: 0.711 / 0.72 / 0.74</text>
+        </g>
+
+        <rect x="692" y="482" width="284" height="58" rx="8" fill="#fff" stroke="#0d8578" stroke-width="1.5"/>
+        <text x="704" y="504" font-size="11.5" font-weight="700" fill="#0b6b61">OpenGL Window: lissajous</text>
+        <text x="704" y="522" font-size="10" fill="#565e6d">Front = pure 2D curve · Angled = 3D layers</text>
+
+        <!-- WIRES -->
+        <path d="M156 92 L156 104" stroke="#5b4bd6" stroke-width="1.6" marker-end="url(#ar-p)"/>
+        <path d="M156 256 L156 274" stroke="#5b4bd6" stroke-width="1.6" marker-end="url(#ar-p)"/>
+        <path d="M86 340 L86 360" stroke="#5b4bd6" stroke-width="1.6" marker-end="url(#ar-p)"/>
+        <path d="M226 340 L226 360" stroke="#5b4bd6" stroke-width="1.6" marker-end="url(#ar-p)"/>
+        <path d="M86 392 L86 416 L312 416 L312 292 L334 292" fill="none" stroke="#5b4bd6" stroke-width="1.7" marker-end="url(#ar-p)"/>
+        <path d="M226 392 L226 408 L305 408 L305 308 L334 308" fill="none" stroke="#5b4bd6" stroke-width="1.7" marker-end="url(#ar-p)"/>
+        <path d="M288 310 L300 310 L300 142 L334 142" fill="none" stroke="#7c45c8" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ar-p)"/>
+        <path d="M288 508 L316 508 L316 324 L334 324" fill="none" stroke="#b86b14" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#ar-a)"/>
+        <path d="M490 98 L490 114" stroke="#7c45c8" stroke-width="1.6" marker-end="url(#ar-p)"/>
+        <path d="M644 134 L654 134 L654 72 L646 72" fill="none" stroke="#7c45c8" stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#ar-p)"/>
+        <path d="M606 170 L606 262" stroke="#c8376c" stroke-width="2" marker-end="url(#ar-s)"/>
+        <text x="612" y="218" font-size="9.5" font-weight="700" fill="#a82658">env~</text>
+        <path d="M454 238 L454 262" stroke="#5b4bd6" stroke-width="1.6" marker-end="url(#ar-p)"/>
+        <path d="M450 336 L450 386" stroke="#c8376c" stroke-width="2.2" marker-end="url(#ar-s)"/>
+        <text x="458" y="366" font-size="9.8" font-weight="700" fill="#a82658">Dry X~, Y~</text>
+        <path d="M574 422 L566 422" stroke="#c8376c" stroke-width="1.5" marker-end="url(#ar-s)"/>
+        <path d="M434 456 L434 480" stroke="#c8376c" stroke-width="2.2" marker-end="url(#ar-s)"/>
+        <path d="M598 336 L598 362 L750 362 L750 380" fill="none" stroke="#c8376c" stroke-width="2.4" marker-end="url(#ar-s)"/>
+        <rect x="604" y="346" width="138" height="19" rx="4" fill="#fff0f5" stroke="#c8376c" stroke-width="1"/>
+        <text x="612" y="359" font-size="9.5" font-weight="700" fill="#a82658">Pre-delay tap (X~, Y~)</text>
+        <path d="M834 92 L834 108" stroke="#b86b14" stroke-width="1.6" marker-end="url(#ar-a)"/>
+        <path d="M976 138 L986 138 L986 272 L978 272" fill="none" stroke="#b86b14" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ar-a)"/>
+        <path d="M986 272 L986 420 L978 420" fill="none" stroke="#b86b14" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#ar-a)"/>
+        <path d="M834 224 L834 238" stroke="#0d8578" stroke-width="1.6" marker-end="url(#ar-t)"/>
+        <path d="M834 304 L834 380" stroke="#0d8578" stroke-width="2" marker-end="url(#ar-t)"/>
+        <rect x="842" y="330" width="114" height="18" rx="4" fill="#e6f7f4" stroke="#0d8578" stroke-width="0.9"/>
+        <text x="849" y="343" font-size="9.5" font-weight="700" fill="#0b6b61">60fps render bang</text>
+        <path d="M834 460 L834 480" stroke="#0d8578" stroke-width="2" marker-end="url(#ar-t)"/>
+
+        <!-- Legend -->
+        <rect x="10" y="584" width="980" height="30" rx="6" fill="#f6f7f9" stroke="#dde2ea" stroke-width="1"/>
+        <line x1="28" y1="599" x2="56" y2="599" stroke="#5b4bd6" stroke-width="2"/>
+        <text x="62" y="603" font-size="10.2" fill="#323842">Control / MIDI / Hz</text>
+        <line x1="184" y1="599" x2="212" y2="599" stroke="#c8376c" stroke-width="2.4"/>
+        <text x="218" y="603" font-size="10.2" fill="#323842">Audio Signal (Dry / Stereo)</text>
+        <line x1="382" y1="599" x2="410" y2="599" stroke="#0d8578" stroke-width="2"/>
+        <text x="416" y="603" font-size="10.2" fill="#323842">Render Clock &amp; Vertex Matrix</text>
+        <line x1="594" y1="599" x2="622" y2="599" stroke="#b86b14" stroke-width="1.6" stroke-dasharray="4 3"/>
+        <text x="628" y="603" font-size="10.2" fill="#323842">Wireless send / receive (lis_* prefix)</text>
+      </svg>
+    </div>
+
+    <div class="grid-2">
+      <figure class="cap">
+        <img src="assets/main_patch.png" alt="Top-level Max 9 canvas">
+        <figcaption>Top-level Max 9 canvas: Input, Synth &amp; Audio Out, and Visual &amp; Stage arranged in three columns.</figcaption>
+      </figure>
+      <div>
+        <figure class="cap" style="margin-bottom:14px;">
+          <img src="assets/modes_comparison.png" alt="Solo X, Solo Y, Just 5th Front, 3D View">
+          <figcaption>Solo Voice X, Solo Voice Y, Just 3:2 Front View, and 3D Angled View.</figcaption>
+        </figure>
+        <figure class="cap">
+          <img src="assets/phase_sync.png" alt="Phase Sync Unaligned, 0 deg, 90 deg">
+          <figcaption>Unison (C4+C4, FM Depth 0.45): Unsynced vs. Phase Sync 0° (line) vs. 90° (circle).</figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 1. PITCH_CTRL ==================== -->
+  <section class="mod-card" id="tab-pitch">
+    <div class="mod-head">
+      <span class="mod-pill pill-purple">Module 01 · Input</span>
+      <span class="stat-chip">3 inlets / 2 outlets</span>
+    </div>
+    <h2><code>p pitch_ctrl</code> — Independent Triggers &amp; Fractional-MIDI Detune</h2>
+    <p class="lead">Decouples Voice X and Voice Y note events while applying a cents-based tuning offset to Voice Y before frequency conversion.</p>
+    <div class="grid-2">
+      <div class="svg-box"><div class="sub-svg-wrap">
+        <svg viewBox="0 0 460 285" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif">
+          <defs>
+            <marker id="sp-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#5b4bd6"/></marker>
+            <marker id="sp-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#b86b14"/></marker>
+          </defs>
+          <rect x="4" y="4" width="452" height="277" rx="10" fill="#f7f6fd" stroke="#d8d2f4" stroke-width="1.2"/>
+          <rect x="14" y="13" width="432" height="26" rx="6" fill="#5b4bd6"/>
+          <text x="24" y="30" font-size="11.5" font-weight="700" fill="#fff">1.  p pitch_ctrl — Independent Triggers &amp; Cents Offset</text>
+          <rect x="24" y="50" width="96" height="24" rx="5" fill="#fff" stroke="#5b4bd6" stroke-width="1.2"/>
+          <text x="72" y="66" text-anchor="middle" font-size="10" font-weight="700" fill="#4434ad">In1: MIDI X</text>
+          <rect x="176" y="50" width="96" height="24" rx="5" fill="#fff" stroke="#5b4bd6" stroke-width="1.2"/>
+          <text x="224" y="66" text-anchor="middle" font-size="10" font-weight="700" fill="#4434ad">In2: MIDI Y</text>
+          <rect x="322" y="50" width="114" height="24" rx="5" fill="#fff" stroke="#5b4bd6" stroke-width="1.2"/>
+          <text x="379" y="66" text-anchor="middle" font-size="10" font-weight="700" fill="#4434ad">In3: Cents</text>
+          <rect x="36" y="92" width="72" height="24" rx="5" fill="#ede9fe" stroke="#5b4bd6" stroke-width="1.1"/>
+          <text x="72" y="108" text-anchor="middle" font-size="10.2" font-weight="700" fill="#2e2469" font-family="ui-monospace, Menlo, monospace">t b i</text>
+          <rect x="188" y="92" width="72" height="24" rx="5" fill="#ede9fe" stroke="#5b4bd6" stroke-width="1.1"/>
+          <text x="224" y="108" text-anchor="middle" font-size="10.2" font-weight="700" fill="#2e2469" font-family="ui-monospace, Menlo, monospace">t b i</text>
+          <rect x="336" y="92" width="86" height="24" rx="5" fill="#ede9fe" stroke="#5b4bd6" stroke-width="1.1"/>
+          <text x="379" y="108" text-anchor="middle" font-size="10.2" font-weight="700" fill="#2e2469" font-family="ui-monospace, Menlo, monospace">/ 100.</text>
+          <text x="372" y="131" text-anchor="end" font-size="8.6" fill="#565e6d">semitones</text>
+          <rect x="18" y="142" width="86" height="24" rx="5" fill="#fff8ec" stroke="#b86b14" stroke-width="1.1" stroke-dasharray="3 2"/>
+          <text x="61" y="158" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8f510b" font-family="ui-monospace, Menlo, monospace">s lis_trig_x</text>
+          <rect x="112" y="142" width="56" height="24" rx="5" fill="#5b4bd6"/>
+          <text x="140" y="158" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff" font-family="ui-monospace, Menlo, monospace">mtof</text>
+          <rect x="178" y="142" width="86" height="24" rx="5" fill="#fff8ec" stroke="#b86b14" stroke-width="1.1" stroke-dasharray="3 2"/>
+          <text x="221" y="158" text-anchor="middle" font-size="9.5" font-weight="700" fill="#8f510b" font-family="ui-monospace, Menlo, monospace">s lis_trig_y</text>
+          <rect x="278" y="142" width="154" height="24" rx="5" fill="#ede9fe" stroke="#5b4bd6" stroke-width="1.1"/>
+          <text x="355" y="158" text-anchor="middle" font-size="9.8" font-weight="700" fill="#2e2469" font-family="ui-monospace, Menlo, monospace">pak 67. 0. → + 0.</text>
+          <rect x="304" y="186" width="102" height="26" rx="5" fill="#5b4bd6"/>
+          <text x="355" y="203" text-anchor="middle" font-size="10" font-weight="700" fill="#fff" font-family="ui-monospace, Menlo, monospace">mtof (float)</text>
+          <rect x="92" y="236" width="96" height="26" rx="6" fill="#fff" stroke="#5b4bd6" stroke-width="1.4"/>
+          <text x="140" y="253" text-anchor="middle" font-size="10" font-weight="700" fill="#4434ad">Out1: X Hz</text>
+          <rect x="292" y="236" width="126" height="26" rx="6" fill="#fff" stroke="#5b4bd6" stroke-width="1.4"/>
+          <text x="355" y="253" text-anchor="middle" font-size="10" font-weight="700" fill="#4434ad">Out2: Y Hz (tuned)</text>
+          <text x="20" y="200" font-size="8.6" fill="#4f5766">Right-to-left t b i:</text>
+          <text x="20" y="214" font-size="8.6" fill="#4f5766">pitch updates first,</text>
+          <text x="20" y="228" font-size="8.6" fill="#4f5766">then envelope fires.</text>
+          <path d="M72 74 L72 90" stroke="#5b4bd6" stroke-width="1.5" marker-end="url(#sp-p)"/>
+          <path d="M56 116 L56 140" stroke="#b86b14" stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#sp-a)"/>
+          <path d="M90 116 L90 128 L140 128 L140 140" fill="none" stroke="#5b4bd6" stroke-width="1.5" marker-end="url(#sp-p)"/>
+          <path d="M140 166 L140 234" stroke="#5b4bd6" stroke-width="1.6" marker-end="url(#sp-p)"/>
+          <path d="M224 74 L224 90" stroke="#5b4bd6" stroke-width="1.5" marker-end="url(#sp-p)"/>
+          <path d="M208 116 L208 140" stroke="#b86b14" stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#sp-a)"/>
+          <path d="M244 116 L244 128 L312 128 L312 140" fill="none" stroke="#5b4bd6" stroke-width="1.5" marker-end="url(#sp-p)"/>
+          <path d="M379 74 L379 90" stroke="#5b4bd6" stroke-width="1.5" marker-end="url(#sp-p)"/>
+          <path d="M379 116 L379 140" stroke="#5b4bd6" stroke-width="1.5" marker-end="url(#sp-p)"/>
+          <path d="M355 166 L355 184" stroke="#5b4bd6" stroke-width="1.5" marker-end="url(#sp-p)"/>
+          <path d="M355 212 L355 234" stroke="#5b4bd6" stroke-width="1.6" marker-end="url(#sp-p)"/>
+        </svg>
+      </div></div>
+      <div>
+        <table class="io">
+          <thead><tr><th>Port</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>In 1</code></td><td>int</td><td>Voice X MIDI note (48–84)</td></tr>
+            <tr><td><code>In 2</code></td><td>int</td><td>Voice Y MIDI note (48–84)</td></tr>
+            <tr><td><code>In 3</code></td><td>float</td><td>Detune in cents (<code>-50.0</code> to <code>+50.0</code>)</td></tr>
+            <tr><td><code>Out 1 / 2</code></td><td>float</td><td>Voice X Hz / detuned Voice Y Hz</td></tr>
+          </tbody>
+        </table>
+        <ul class="notes">
+          <li><strong>Execution order:</strong> <code>t b i</code> pushes the MIDI integer to <code>mtof</code> before sending <code>s lis_trig_x</code> or <code>s lis_trig_y</code>, avoiding pitch-step artifacts on attack.</li>
+          <li><strong>Live detune without retriggering:</strong> <code>pak 67. 0.</code> recalculates Voice Y's frequency smoothly when dragging the Detune dial while leaving envelopes untouched.</li>
+          <li><strong>Key-invariant tuning:</strong> dividing cents by <code>100.</code> exploits <code>mtof</code>'s native float input so <code>+1.96</code> (just P5) and <code>-13.69</code> (just M3) freeze rotation in any octave.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 2. ENV_ADSR ==================== -->
+  <section class="mod-card" id="tab-env">
+    <div class="mod-head">
+      <span class="mod-pill pill-purple">Module 02 · Modulation</span>
+      <span class="stat-chip">3 inlets / 2 outlets</span>
+    </div>
+    <h2><code>p env_adsr</code> — Shared Envelope Dispatch &amp; Per-Voice Hold</h2>
+    <p class="lead">Routes one top-level 1200 ms <code>function</code> editor cleanly to two independent <code>line~</code> generators and sums each with its own smoothed <code>Hold</code> toggle.</p>
+    <div class="grid-2">
+      <div class="svg-box"><div class="sub-svg-wrap">
+        <svg viewBox="0 0 460 285" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif">
+          <defs>
+            <marker id="se-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#7c45c8"/></marker>
+            <marker id="se-s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#c8376c"/></marker>
+            <marker id="se-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#b86b14"/></marker>
+          </defs>
+          <rect x="4" y="4" width="452" height="277" rx="10" fill="#f9f6fd" stroke="#dfd1f4" stroke-width="1.2"/>
+          <rect x="14" y="13" width="432" height="26" rx="6" fill="#7c45c8"/>
+          <text x="24" y="30" font-size="11.5" font-weight="700" fill="#fff">2.  p env_adsr — Synchronous Gate Routing &amp; Hold</text>
+          <rect x="18" y="48" width="96" height="24" rx="5" fill="#fff" stroke="#7c45c8" stroke-width="1.2"/>
+          <text x="66" y="64" text-anchor="middle" font-size="9.6" font-weight="700" fill="#5e2ea3">In1: fn list</text>
+          <rect x="122" y="48" width="136" height="24" rx="5" fill="#fff8ec" stroke="#b86b14" stroke-width="1.1" stroke-dasharray="3 2"/>
+          <text x="190" y="64" text-anchor="middle" font-size="9.2" font-weight="700" fill="#8f510b" font-family="ui-monospace, Menlo, monospace">r lis_trig_x / y</text>
+          <rect x="268" y="48" width="84" height="24" rx="5" fill="#fff" stroke="#7c45c8" stroke-width="1.2"/>
+          <text x="310" y="64" text-anchor="middle" font-size="9.6" font-weight="700" fill="#5e2ea3">In2: Hold X</text>
+          <rect x="360" y="48" width="84" height="24" rx="5" fill="#fff" stroke="#7c45c8" stroke-width="1.2"/>
+          <text x="402" y="64" text-anchor="middle" font-size="9.6" font-weight="700" fill="#5e2ea3">In3: Hold Y</text>
+          <rect x="122" y="88" width="136" height="24" rx="5" fill="#f1e9fe" stroke="#7c45c8" stroke-width="1.1"/>
+          <text x="190" y="104" text-anchor="middle" font-size="9.5" font-weight="700" fill="#46207d" font-family="ui-monospace, Menlo, monospace">t b 1 / t b 2 → fn_bang</text>
+          <rect x="26" y="128" width="108" height="26" rx="6" fill="#7c45c8"/>
+          <text x="80" y="145" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff" font-family="ui-monospace, Menlo, monospace">gate 2 (X / Y)</text>
+          <rect x="20" y="172" width="54" height="24" rx="5" fill="#fdf2f6" stroke="#c8376c" stroke-width="1.1"/>
+          <text x="47" y="188" text-anchor="middle" font-size="9.8" font-weight="700" fill="#9a1f4f" font-family="ui-monospace, Menlo, monospace">line~</text>
+          <rect x="86" y="172" width="54" height="24" rx="5" fill="#fdf2f6" stroke="#c8376c" stroke-width="1.1"/>
+          <text x="113" y="188" text-anchor="middle" font-size="9.8" font-weight="700" fill="#9a1f4f" font-family="ui-monospace, Menlo, monospace">line~</text>
+          <rect x="268" y="96" width="84" height="50" rx="5" fill="#f1e9fe" stroke="#7c45c8" stroke-width="1.1"/>
+          <text x="310" y="114" text-anchor="middle" font-size="9.4" font-weight="700" fill="#46207d" font-family="ui-monospace, Menlo, monospace">* 0.85</text>
+          <text x="310" y="128" text-anchor="middle" font-size="9.2" fill="#46207d" font-family="ui-monospace, Menlo, monospace">$1 50 → line~</text>
+          <text x="310" y="141" text-anchor="middle" font-size="8.4" fill="#565e6d">init 0. (silent)</text>
+          <rect x="360" y="96" width="84" height="50" rx="5" fill="#f1e9fe" stroke="#7c45c8" stroke-width="1.1"/>
+          <text x="402" y="114" text-anchor="middle" font-size="9.4" font-weight="700" fill="#46207d" font-family="ui-monospace, Menlo, monospace">* 0.85</text>
+          <text x="402" y="128" text-anchor="middle" font-size="9.2" fill="#46207d" font-family="ui-monospace, Menlo, monospace">$1 50 → line~</text>
+          <text x="402" y="141" text-anchor="middle" font-size="8.4" fill="#565e6d">init 0. (silent)</text>
+          <rect x="34" y="210" width="132" height="24" rx="5" fill="#c8376c"/>
+          <text x="100" y="226" text-anchor="middle" font-size="9.6" font-weight="700" fill="#fff" font-family="ui-monospace, Menlo, monospace">+~ → clip~ 0. 1.</text>
+          <rect x="290" y="210" width="132" height="24" rx="5" fill="#c8376c"/>
+          <text x="356" y="226" text-anchor="middle" font-size="9.6" font-weight="700" fill="#fff" font-family="ui-monospace, Menlo, monospace">+~ → clip~ 0. 1.</text>
+          <rect x="44" y="248" width="112" height="24" rx="6" fill="#fff" stroke="#c8376c" stroke-width="1.4"/>
+          <text x="100" y="264" text-anchor="middle" font-size="9.8" font-weight="700" fill="#a82658">Out1: env_x~</text>
+          <rect x="300" y="248" width="112" height="24" rx="6" fill="#fff" stroke="#c8376c" stroke-width="1.4"/>
+          <text x="356" y="264" text-anchor="middle" font-size="9.8" font-weight="700" fill="#a82658">Out2: env_y~</text>
+          <path d="M66 72 L66 126" stroke="#7c45c8" stroke-width="1.5" marker-end="url(#se-p)"/>
+          <path d="M190 72 L190 86" stroke="#b86b14" stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#se-a)"/>
+          <path d="M190 112 L190 120 L106 120 L106 126" fill="none" stroke="#7c45c8" stroke-width="1.4" marker-end="url(#se-p)"/>
+          <path d="M52 154 L52 170" stroke="#7c45c8" stroke-width="1.5" marker-end="url(#se-p)"/>
+          <path d="M110 154 L110 170" stroke="#7c45c8" stroke-width="1.5" marker-end="url(#se-p)"/>
+          <path d="M47 196 L47 208" stroke="#c8376c" stroke-width="1.6" marker-end="url(#se-s)"/>
+          <path d="M113 196 L113 203 L326 203 L326 208" fill="none" stroke="#c8376c" stroke-width="1.6" marker-end="url(#se-s)"/>
+          <path d="M310 72 L310 94" stroke="#7c45c8" stroke-width="1.4" marker-end="url(#se-p)"/>
+          <path d="M402 72 L402 94" stroke="#7c45c8" stroke-width="1.4" marker-end="url(#se-p)"/>
+          <path d="M310 146 L310 184 L138 184 L138 208" fill="none" stroke="#c8376c" stroke-width="1.5" marker-end="url(#se-s)"/>
+          <path d="M402 146 L402 208" stroke="#c8376c" stroke-width="1.5" marker-end="url(#se-s)"/>
+          <path d="M100 234 L100 246" stroke="#c8376c" stroke-width="1.7" marker-end="url(#se-s)"/>
+          <path d="M356 234 L356 246" stroke="#c8376c" stroke-width="1.7" marker-end="url(#se-s)"/>
+        </svg>
+      </div></div>
+      <div>
+        <table class="io">
+          <thead><tr><th>Port</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>In 1</code></td><td>list</td><td>Segment list from top-level <code>function</code> outlet 1</td></tr>
+            <tr><td><code>In 2 / 3</code></td><td>int</td><td><code>Hold X</code> / <code>Hold Y</code> toggles (<code>0</code> or <code>1</code>, default <code>0</code>)</td></tr>
+            <tr><td><code>Out 1 / 2</code></td><td>signal</td><td>Clamped envelopes <code>env_x~</code>, <code>env_y~</code> (<code>0.0–1.0</code>)</td></tr>
+          </tbody>
+        </table>
+        <ul class="notes">
+          <li><strong>Why one <code>function</code> stays independent:</strong> Max message dispatch is synchronous and depth-first. <code>t b 1</code> switches <code>gate 2</code> to outlet 1 and bangs <code>function</code> completely before the next voice's <code>t b 2</code> runs.</li>
+          <li><strong>Silent startup:</strong> both Hold toggles and their 50 ms smoothing <code>line~</code> objects initialize to <code>0.</code>, ensuring zero signal output on load even if Max DSP is already running.</li>
+          <li><strong>Headroom note:</strong> when Hold is active (<code>0.85</code>), summing with a triggered envelope clamps at <code>1.0</code> via <code>clip~ 0. 1.</code>, leaving subtle attack accent until Hold is switched off.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. FM_SYNTH ==================== -->
+  <section class="mod-card" id="tab-fm">
+    <div class="mod-head">
+      <span class="mod-pill pill-rose">Module 03 · Synthesis Core</span>
+      <span class="stat-chip">6 inlets / 2 outlets</span>
+    </div>
+    <h2><code>p fm_synth</code> — Symmetric 2-Op Linear FM &amp; Phase Sync</h2>
+    <p class="lead rose">Generates enveloped dry signals <code>X~</code> and <code>Y~</code> using carrier-scaled linear FM and synchronous oscillator phase reset.</p>
+    <div class="grid-2">
+      <div class="svg-box"><div class="sub-svg-wrap">
+        <svg viewBox="0 0 460 285" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif">
+          <defs>
+            <marker id="sf-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#5b4bd6"/></marker>
+            <marker id="sf-s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#c8376c"/></marker>
+            <marker id="sf-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#b86b14"/></marker>
+          </defs>
+          <rect x="4" y="4" width="452" height="277" rx="10" fill="#fdf6f9" stroke="#f0cfe0" stroke-width="1.2"/>
+          <rect x="14" y="13" width="432" height="26" rx="6" fill="#c8376c"/>
+          <text x="24" y="30" font-size="11.5" font-weight="700" fill="#fff">3.  p fm_synth — Symmetric 2-Op FM + Phase Sync</text>
+          <rect x="16" y="48" width="96" height="22" rx="4" fill="#fff" stroke="#5b4bd6" stroke-width="1.1"/>
+          <text x="64" y="63" text-anchor="middle" font-size="9.2" font-weight="700" fill="#4434ad">In1/2: X, Y Hz</text>
+          <rect x="120" y="48" width="84" height="22" rx="4" fill="#fff" stroke="#5b4bd6" stroke-width="1.1"/>
+          <text x="162" y="63" text-anchor="middle" font-size="9.2" font-weight="700" fill="#4434ad">In3: Ratio H</text>
+          <rect x="212" y="48" width="102" height="22" rx="4" fill="#fff" stroke="#5b4bd6" stroke-width="1.1"/>
+          <text x="263" y="63" text-anchor="middle" font-size="9.2" font-weight="700" fill="#4434ad">In4: Depth I</text>
+          <rect x="322" y="48" width="122" height="22" rx="4" fill="#fff" stroke="#c8376c" stroke-width="1.1"/>
+          <text x="383" y="63" text-anchor="middle" font-size="9.2" font-weight="700" fill="#a82658">In5/6: env_x~, y~</text>
+          <rect x="16" y="84" width="276" height="152" rx="8" fill="#fff" stroke="#ebb8d0" stroke-width="1.2"/>
+          <rect x="26" y="102" width="88" height="24" rx="5" fill="#fdf2f6" stroke="#c8376c" stroke-width="1.1"/>
+          <text x="70" y="118" text-anchor="middle" font-size="9.2" font-weight="700" fill="#8f1c49" font-family="ui-monospace, Menlo, monospace">$1 30 → line~</text>
+          <rect x="128" y="102" width="132" height="24" rx="5" fill="#f7f6fd" stroke="#5b4bd6" stroke-width="1.1"/>
+          <text x="194" y="118" text-anchor="middle" font-size="9.2" font-weight="700" fill="#3a2c96" font-family="ui-monospace, Menlo, monospace">*~ H → cycle~ (Mod)</text>
+          <rect x="128" y="138" width="144" height="24" rx="5" fill="#f7f6fd" stroke="#5b4bd6" stroke-width="1.1"/>
+          <text x="200" y="154" text-anchor="middle" font-size="9.0" font-weight="700" fill="#3a2c96" font-family="ui-monospace, Menlo, monospace">*~ (I·fc) [40ms smooth]</text>
+          <rect x="26" y="176" width="144" height="24" rx="5" fill="#c8376c"/>
+          <text x="98" y="192" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff" font-family="ui-monospace, Menlo, monospace">+~ (fc+mod) → cycle~</text>
+          <rect x="184" y="176" width="96" height="24" rx="5" fill="#a82658"/>
+          <text x="232" y="192" text-anchor="middle" font-size="9.5" font-weight="700" fill="#fff" font-family="ui-monospace, Menlo, monospace">*~ env~</text>
+          <text x="26" y="218" font-size="8.6" font-weight="700" fill="#a82658">Identical Voice X &amp; Voice Y paths</text>
+          <text x="26" y="230" font-size="8.2" fill="#565e6d">Modulator adds to carrier frequency (β = I / H)</text>
+          <rect x="306" y="96" width="138" height="128" rx="8" fill="#fff8ec" stroke="#b86b14" stroke-width="1.2" stroke-dasharray="4 2"/>
+          <text x="316" y="114" font-size="10" font-weight="700" fill="#8f510b">Phase Sync Logic</text>
+          <rect x="316" y="122" width="118" height="22" rx="4" fill="#fff" stroke="#b86b14" stroke-width="1"/>
+          <text x="375" y="137" text-anchor="middle" font-size="9.1" font-weight="700" fill="#8f510b" font-family="ui-monospace, Menlo, monospace">r lis_phase → route</text>
+          <rect x="316" y="152" width="118" height="28" rx="4" fill="#fef3dc" stroke="#b86b14" stroke-width="1"/>
+          <text x="375" y="164" text-anchor="middle" font-size="8.7" font-weight="700" fill="#703e06">0°: all 4 reset 0.</text>
+          <text x="375" y="176" text-anchor="middle" font-size="8.7" font-weight="700" fill="#703e06">90°: car_y reset 0.25</text>
+          <text x="375" y="198" text-anchor="middle" font-size="8.3" fill="#6b5234">Locks unison to line /</text>
+          <text x="375" y="211" text-anchor="middle" font-size="8.3" fill="#6b5234">circle even with FM on</text>
+          <rect x="34" y="248" width="166" height="24" rx="6" fill="#fff" stroke="#c8376c" stroke-width="1.4"/>
+          <text x="117" y="264" text-anchor="middle" font-size="9.8" font-weight="700" fill="#a82658">Out1/2: Dry X~, Y~</text>
+          <text x="212" y="264" font-size="8.8" font-weight="700" fill="#a82658">→ Delay &amp; audio_to_3d</text>
+          <path d="M64 70 L64 100" stroke="#5b4bd6" stroke-width="1.4" marker-end="url(#sf-p)"/>
+          <path d="M162 70 L162 100" stroke="#5b4bd6" stroke-width="1.4" marker-end="url(#sf-p)"/>
+          <path d="M278 70 L278 150 L274 150" fill="none" stroke="#5b4bd6" stroke-width="1.4" marker-end="url(#sf-p)"/>
+          <path d="M114 114 L126 114" stroke="#c8376c" stroke-width="1.4" marker-end="url(#sf-s)"/>
+          <path d="M194 126 L194 136" stroke="#c8376c" stroke-width="1.4" marker-end="url(#sf-s)"/>
+          <path d="M70 126 L70 174" stroke="#c8376c" stroke-width="1.5" marker-end="url(#sf-s)"/>
+          <path d="M194 162 L194 169 L126 169 L126 174" fill="none" stroke="#c8376c" stroke-width="1.5" marker-end="url(#sf-s)"/>
+          <path d="M170 188 L182 188" stroke="#c8376c" stroke-width="1.6" marker-end="url(#sf-s)"/>
+          <path d="M383 70 L383 78 L286 78 L286 188 L282 188" fill="none" stroke="#c8376c" stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#sf-s)"/>
+          <path d="M306 166 L298 166 L298 205 L98 205 L98 202" fill="none" stroke="#b86b14" stroke-width="1.4" stroke-dasharray="3 2" marker-end="url(#sf-a)"/>
+          <path d="M232 200 L232 242 L117 242 L117 246" fill="none" stroke="#c8376c" stroke-width="1.8" marker-end="url(#sf-s)"/>
+        </svg>
+      </div></div>
+      <div>
+        <table class="io">
+          <thead><tr><th>Port</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>In 1 / 2</code></td><td>float</td><td>Voice X / Voice Y carrier frequency (Hz)</td></tr>
+            <tr><td><code>In 3 / 4</code></td><td>float</td><td>Ratio <code>H</code> and FM Depth <code>I</code> (40 ms smoothed)</td></tr>
+            <tr><td><code>In 5 / 6</code></td><td>signal</td><td>Independent amplitude envelopes <code>env_x~</code>, <code>env_y~</code></td></tr>
+            <tr><td><code>Out 1 / 2</code></td><td>signal</td><td>Pre-delay dry signals <code>X~</code>, <code>Y~</code></td></tr>
+          </tbody>
+        </table>
+        <ul class="notes">
+          <li><strong>Linear FM equation:</strong> <code>f_inst(t) = f_c + (I · f_c) cos(2π H f_c t)</code>, giving Chowning index <code>β = I / H</code>. For <code>I &gt; 1</code>, instantaneous frequency crosses zero (through-zero FM).</li>
+          <li><strong>Why 90° keeps a circle with FM enabled:</strong> resetting both modulators to <code>0.</code> ensures identical frequency modulation on both voices, while offsetting <code>car_y</code> by <code>0.25</code> cycles keeps <code>φ_y(t) - φ_x(t) = π/2</code> at all instants.</li>
+        </ul>
+      </div>
+    </div>
+    <figure class="cap">
+      <img src="assets/sub_fm_synth.png" alt="Inside p fm_synth in Max 9">
+      <figcaption>Actual Max 9 interior of <code>p fm_synth</code> showing symmetric Voice X/Y oscillators and the <code>r lis_phase</code> reset tree.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ==================== 4. STEREO_DELAY ==================== -->
+  <section class="mod-card" id="tab-delay">
+    <div class="mod-head">
+      <span class="mod-pill pill-rose">Module 04 · Audio Output</span>
+      <span class="stat-chip">3 inlets / 2 outlets</span>
+    </div>
+    <h2><code>p stereo_delay</code> — Center Mix, Asymmetric Delay &amp; Safety Limiter</h2>
+    <p class="lead rose">Sums Voice X and Voice Y to center before creating stereo width via asymmetric delay lines (L 240 ms / R 360 ms) and hard clipping at <code>±0.95</code>.</p>
+    <div class="grid-2">
+      <div class="svg-box"><div class="sub-svg-wrap">
+        <svg viewBox="0 0 460 285" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif">
+          <defs>
+            <marker id="sd-s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#a82658"/></marker>
+            <marker id="sd-p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#5b4bd6"/></marker>
+          </defs>
+          <rect x="4" y="4" width="452" height="277" rx="10" fill="#fdf6f9" stroke="#f0cfe0" stroke-width="1.2"/>
+          <rect x="14" y="13" width="432" height="26" rx="6" fill="#a82658"/>
+          <text x="24" y="30" font-size="11.5" font-weight="700" fill="#fff">4.  p stereo_delay — Center Mix, Delay &amp; Safety Clip</text>
+          <rect x="26" y="48" width="90" height="22" rx="4" fill="#fff" stroke="#a82658" stroke-width="1.1"/>
+          <text x="71" y="63" text-anchor="middle" font-size="9.5" font-weight="700" fill="#a82658">In1: Dry X~</text>
+          <rect x="130" y="48" width="90" height="22" rx="4" fill="#fff" stroke="#a82658" stroke-width="1.1"/>
+          <text x="175" y="63" text-anchor="middle" font-size="9.5" font-weight="700" fill="#a82658">In2: Dry Y~</text>
+          <rect x="336" y="48" width="104" height="22" rx="4" fill="#fff" stroke="#5b4bd6" stroke-width="1.1"/>
+          <text x="388" y="63" text-anchor="middle" font-size="9.5" font-weight="700" fill="#4434ad">In3: Echo (0.32)</text>
+          <rect x="46" y="84" width="168" height="26" rx="6" fill="#a82658"/>
+          <text x="130" y="101" text-anchor="middle" font-size="9.8" font-weight="700" fill="#fff" font-family="ui-monospace, Menlo, monospace">+~ → *~ 0.5 (center)</text>
+          <text x="224" y="101" font-size="8.8" fill="#565e6d">Balanced when soloing X or Y</text>
+          <rect x="20" y="124" width="198" height="62" rx="7" fill="#fff" stroke="#ebb8d0" stroke-width="1.2"/>
+          <text x="30" y="140" font-size="9.6" font-weight="700" fill="#a82658">Left Delay (240 ms)</text>
+          <text x="30" y="156" font-size="9.2" fill="#2d333d" font-family="ui-monospace, Menlo, monospace">tapin~ 1000 → tapout~ 240</text>
+          <text x="30" y="172" font-size="8.8" fill="#565e6d">feedback *~ 0.35 · wet *~ Echo</text>
+          <rect x="242" y="124" width="198" height="62" rx="7" fill="#fff" stroke="#ebb8d0" stroke-width="1.2"/>
+          <text x="252" y="140" font-size="9.6" font-weight="700" fill="#a82658">Right Delay (360 ms)</text>
+          <text x="252" y="156" font-size="9.2" fill="#2d333d" font-family="ui-monospace, Menlo, monospace">tapin~ 1000 → tapout~ 360</text>
+          <text x="252" y="172" font-size="8.8" fill="#565e6d">feedback *~ 0.35 · wet *~ Echo</text>
+          <rect x="28" y="202" width="182" height="26" rx="5" fill="#c8376c"/>
+          <text x="119" y="219" text-anchor="middle" font-size="9.3" font-weight="700" fill="#fff" font-family="ui-monospace, Menlo, monospace">Dry+Wet → *~0.42 → clip~ ±0.95</text>
+          <rect x="250" y="202" width="182" height="26" rx="5" fill="#c8376c"/>
+          <text x="341" y="219" text-anchor="middle" font-size="9.3" font-weight="700" fill="#fff" font-family="ui-monospace, Menlo, monospace">Dry+Wet → *~0.42 → clip~ ±0.95</text>
+          <rect x="64" y="246" width="110" height="24" rx="6" fill="#fff" stroke="#a82658" stroke-width="1.4"/>
+          <text x="119" y="262" text-anchor="middle" font-size="9.8" font-weight="700" fill="#a82658">Out1: Master L</text>
+          <rect x="286" y="246" width="110" height="24" rx="6" fill="#fff" stroke="#a82658" stroke-width="1.4"/>
+          <text x="341" y="262" text-anchor="middle" font-size="9.8" font-weight="700" fill="#a82658">Out2: Master R</text>
+          <path d="M71 70 L71 82" stroke="#a82658" stroke-width="1.5" marker-end="url(#sd-s)"/>
+          <path d="M175 70 L175 82" stroke="#a82658" stroke-width="1.5" marker-end="url(#sd-s)"/>
+          <path d="M119 110 L119 122" stroke="#a82658" stroke-width="1.6" marker-end="url(#sd-s)"/>
+          <path d="M130 110 L130 117 L324 117 L324 122" fill="none" stroke="#a82658" stroke-width="1.6" marker-end="url(#sd-s)"/>
+          <path d="M388 70 L388 122" stroke="#5b4bd6" stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#sd-p)"/>
+          <path d="M388 112 L190 112 L190 122" fill="none" stroke="#5b4bd6" stroke-width="1.3" stroke-dasharray="3 2" marker-end="url(#sd-p)"/>
+          <path d="M119 186 L119 200" stroke="#a82658" stroke-width="1.6" marker-end="url(#sd-s)"/>
+          <path d="M341 186 L341 200" stroke="#a82658" stroke-width="1.6" marker-end="url(#sd-s)"/>
+          <path d="M119 228 L119 244" stroke="#a82658" stroke-width="1.7" marker-end="url(#sd-s)"/>
+          <path d="M341 228 L341 244" stroke="#a82658" stroke-width="1.7" marker-end="url(#sd-s)"/>
+        </svg>
+      </div></div>
+      <div>
+        <table class="io">
+          <thead><tr><th>Port</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>In 1 / 2</code></td><td>signal</td><td>Dry <code>Voice X~</code> and <code>Voice Y~</code></td></tr>
+            <tr><td><code>In 3</code></td><td>float</td><td>Echo wet mix level (<code>0.0</code> to <code>0.65</code>, default <code>0.32</code>)</td></tr>
+            <tr><td><code>Out 1 / 2</code></td><td>signal</td><td>Trimmed &amp; clipped stereo output to <code>live.gain~</code></td></tr>
+          </tbody>
+        </table>
+        <ul class="notes">
+          <li><strong>No hard-panning confusion:</strong> X and Y represent mathematical plot axes rather than left/right ears. Center-mixing before delay ensures soloing either voice sounds balanced in both ears.</li>
+          <li><strong>Feedback stability &amp; headroom:</strong> feedback is fixed at <code>0.35</code> (&lt; 1.0), followed by <code>*~ 0.42</code> and <code>clip~ -0.95 0.95</code>, paired with <code>live.gain~</code> capped at <code>0.0 dB</code> max on the main patch.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 5. STAGE_3D ==================== -->
+  <section class="mod-card" id="tab-stage">
+    <div class="mod-head">
+      <span class="mod-pill pill-teal">Module 05 · OpenGL Stage</span>
+      <span class="stat-chip">3 inlets / 1 outlet</span>
+    </div>
+    <h2><code>p stage_3d</code> — Render Context, Camera Presets &amp; Flicker-Free Handle</h2>
+    <p class="lead teal">Hosts <code>jit.world lissajous</code>, initializes front view <code>(0,0,0)</code>, prevents drag flicker via <code>sendrender</code>, and emits the 60 fps clock bang for <code>jit.catch~</code>.</p>
+    <div class="grid-2">
+      <div class="svg-box"><div class="sub-svg-wrap">
+        <svg viewBox="0 0 460 285" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif">
+          <defs>
+            <marker id="ss-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#0d8578"/></marker>
+            <marker id="ss-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#b86b14"/></marker>
+          </defs>
+          <rect x="4" y="4" width="452" height="277" rx="10" fill="#f3fbf9" stroke="#bfe5de" stroke-width="1.2"/>
+          <rect x="14" y="13" width="432" height="26" rx="6" fill="#0d8578"/>
+          <text x="24" y="30" font-size="11.5" font-weight="700" fill="#fff">5.  p stage_3d — OpenGL Context &amp; Flicker-Free Handle</text>
+          <rect x="20" y="48" width="96" height="22" rx="4" fill="#fff" stroke="#0d8578" stroke-width="1.1"/>
+          <text x="68" y="63" text-anchor="middle" font-size="9.4" font-weight="700" fill="#0b6b61">In1: Stage 0/1</text>
+          <rect x="128" y="48" width="122" height="22" rx="4" fill="#fff" stroke="#0d8578" stroke-width="1.1"/>
+          <text x="189" y="63" text-anchor="middle" font-size="9.4" font-weight="700" fill="#0b6b61">In2: Auto Rotate</text>
+          <rect x="262" y="48" width="176" height="22" rx="4" fill="#fff" stroke="#0d8578" stroke-width="1.1"/>
+          <text x="350" y="63" text-anchor="middle" font-size="9.4" font-weight="700" fill="#0b6b61">In3: Camera (reset / 3d)</text>
+          <rect x="20" y="88" width="96" height="26" rx="5" fill="#e6f7f4" stroke="#0d8578" stroke-width="1.1"/>
+          <text x="68" y="105" text-anchor="middle" font-size="9.5" font-weight="700" fill="#09544c" font-family="ui-monospace, Menlo, monospace">deferlow</text>
+          <rect x="132" y="88" width="306" height="44" rx="6" fill="#fff" stroke="#9cd8cd" stroke-width="1.2"/>
+          <text x="142" y="105" font-size="9.5" font-weight="700" fill="#09544c" font-family="ui-monospace, Menlo, monospace">jit.gl.handle lissajous @auto_handle 0 @visible 0</text>
+          <text x="142" y="122" font-size="9" fill="#565e6d">Default front (0,0,0) · reset → origin · 3d → (20,-26,0)</text>
+          <rect x="132" y="146" width="184" height="24" rx="5" fill="#e6f7f4" stroke="#0d8578" stroke-width="1.1"/>
+          <text x="224" y="162" text-anchor="middle" font-size="9.5" font-weight="700" fill="#09544c" font-family="ui-monospace, Menlo, monospace">prepend sendrender</text>
+          <rect x="328" y="146" width="110" height="24" rx="5" fill="#fff8ec" stroke="#b86b14" stroke-width="1.1" stroke-dasharray="3 2"/>
+          <text x="383" y="162" text-anchor="middle" font-size="9.4" font-weight="700" fill="#8f510b" font-family="ui-monospace, Menlo, monospace">r lis_world</text>
+          <rect x="34" y="188" width="392" height="36" rx="7" fill="#0d8578"/>
+          <text x="230" y="204" text-anchor="middle" font-size="10.2" font-weight="700" fill="#fff" font-family="ui-monospace, Menlo, monospace">jit.world lissajous @size 760 560 @fsaa 1</text>
+          <text x="230" y="218" text-anchor="middle" font-size="9" fill="#d8fff9">Routing through sendrender eliminates drag-rotation flicker</text>
+          <rect x="128" y="244" width="204" height="26" rx="6" fill="#fff" stroke="#0d8578" stroke-width="1.4"/>
+          <text x="230" y="261" text-anchor="middle" font-size="9.8" font-weight="700" fill="#0b6b61">Out1: 60fps render bang → catch~</text>
+          <path d="M68 70 L68 86" stroke="#0d8578" stroke-width="1.5" marker-end="url(#ss-t)"/>
+          <path d="M68 114 L68 186" stroke="#0d8578" stroke-width="1.6" marker-end="url(#ss-t)"/>
+          <path d="M189 70 L189 86" stroke="#0d8578" stroke-width="1.5" marker-end="url(#ss-t)"/>
+          <path d="M350 70 L350 86" stroke="#0d8578" stroke-width="1.5" marker-end="url(#ss-t)"/>
+          <path d="M224 132 L224 144" stroke="#0d8578" stroke-width="1.5" marker-end="url(#ss-t)"/>
+          <path d="M224 170 L224 186" stroke="#0d8578" stroke-width="1.6" marker-end="url(#ss-t)"/>
+          <path d="M383 170 L383 186" stroke="#b86b14" stroke-width="1.4" stroke-dasharray="3 2" marker-end="url(#ss-a)"/>
+          <path d="M230 224 L230 242" stroke="#0d8578" stroke-width="1.8" marker-end="url(#ss-t)"/>
+        </svg>
+      </div></div>
+      <div>
+        <table class="io">
+          <thead><tr><th>Port</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>In 1</code></td><td>int</td><td>Stage render enable (<code>0</code> / <code>1</code>, queued via <code>deferlow</code>)</td></tr>
+            <tr><td><code>In 2</code></td><td>int</td><td><code>jit.gl.handle</code> <code>auto_rotate</code> toggle</td></tr>
+            <tr><td><code>In 3</code></td><td>symbol</td><td><code>reset</code> (front <code>0,0,0</code>) or <code>3d</code> (<code>20,-26,0</code>)</td></tr>
+            <tr><td><code>Out 1</code></td><td>bang</td><td>Per-frame render bang from <code>jit.world</code> outlet 1</td></tr>
+          </tbody>
+        </table>
+        <ul class="notes">
+          <li><strong>Why <code>deferlow</code>:</strong> ensures the OpenGL window finishes opening after patch initialization without blocking high-priority loadbang messages.</li>
+          <li><strong>Flicker-free mouse rotation:</strong> setting <code>@auto_handle 0 @visible 0</code> and piping handle output through <code>prepend sendrender</code> hides the wireframe sphere and eliminates double-transform jitter during drag.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 6. AUDIO_TO_3D ==================== -->
+  <section class="mod-card" id="tab-a3d">
+    <div class="mod-head">
+      <span class="mod-pill pill-teal">Module 06 · Audio-to-Geometry Bridge</span>
+      <span class="stat-chip">2 inlets / 0 outlets</span>
+    </div>
+    <h2><code>p audio_to_3d</code> — Real-Time Waveform Capture &amp; 3-Layer Mesh</h2>
+    <p class="lead teal">Converts dry <code>(X~, Y~, 0)</code> audio signals into a 1024-vertex OpenGL matrix via <code>jit.catch~ 3 @mode 3</code> and draws three perspective-matched mesh layers.</p>
+    <div class="grid-2">
+      <div class="svg-box"><div class="sub-svg-wrap">
+        <svg viewBox="0 0 460 285" xmlns="http://www.w3.org/2000/svg" font-family="-apple-system, BlinkMacSystemFont, 'Inter', sans-serif">
+          <defs>
+            <marker id="sa-s" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#c8376c"/></marker>
+            <marker id="sa-t" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#09665c"/></marker>
+            <marker id="sa-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 1L10 5L0 9z" fill="#b86b14"/></marker>
+          </defs>
+          <rect x="4" y="4" width="452" height="277" rx="10" fill="#f3fbf9" stroke="#bfe5de" stroke-width="1.2"/>
+          <rect x="14" y="13" width="432" height="26" rx="6" fill="#09665c"/>
+          <text x="24" y="30" font-size="11.5" font-weight="700" fill="#fff">6.  p audio_to_3d — Waveform Capture &amp; 3-Layer Mesh</text>
+          <rect x="20" y="48" width="144" height="24" rx="4" fill="#fff" stroke="#c8376c" stroke-width="1.2"/>
+          <text x="92" y="64" text-anchor="middle" font-size="9.4" font-weight="700" fill="#a82658">In1: Dry X~ + 60fps</text>
+          <rect x="176" y="48" width="106" height="24" rx="4" fill="#fff" stroke="#c8376c" stroke-width="1.2"/>
+          <text x="229" y="64" text-anchor="middle" font-size="9.4" font-weight="700" fill="#a82658">In2: Dry Y~</text>
+          <rect x="296" y="48" width="142" height="24" rx="4" fill="#e6f7f4" stroke="#09665c" stroke-width="1.2"/>
+          <text x="367" y="64" text-anchor="middle" font-size="9.4" font-weight="700" fill="#09544c" font-family="ui-monospace, Menlo, monospace">sig~ 0. (Z = 0)</text>
+          <rect x="26" y="92" width="408" height="44" rx="7" fill="#09665c"/>
+          <text x="230" y="110" text-anchor="middle" font-size="10.4" font-weight="700" fill="#fff" font-family="ui-monospace, Menlo, monospace">jit.catch~ 3 @mode 3 @framesize 1024</text>
+          <text x="230" y="126" text-anchor="middle" font-size="9" fill="#d8fff9">~21 ms @ 48 kHz · zero-cross sync (reverts to mode 2 if X silent 100 ms)</text>
+          <rect x="16" y="164" width="136" height="72" rx="7" fill="#fff" stroke="#c8376c" stroke-width="1.3"/>
+          <text x="84" y="181" text-anchor="middle" font-size="9.8" font-weight="700" fill="#a82658">Layer 1: Main Curve</text>
+          <text x="84" y="196" text-anchor="middle" font-size="8.8" fill="#2d333d" font-family="ui-monospace, Menlo, monospace">line_strip</text>
+          <text x="84" y="210" text-anchor="middle" font-size="8.8" fill="#565e6d">Z = 0.0</text>
+          <text x="84" y="224" text-anchor="middle" font-size="8.8" font-weight="700" fill="#09665c">scale 0.72</text>
+          <rect x="162" y="164" width="136" height="72" rx="7" fill="#fff" stroke="#5b4bd6" stroke-width="1.3"/>
+          <text x="230" y="181" text-anchor="middle" font-size="9.8" font-weight="700" fill="#4434ad">Layer 2: Points</text>
+          <text x="230" y="196" text-anchor="middle" font-size="8.8" fill="#2d333d" font-family="ui-monospace, Menlo, monospace">points (size 4.5)</text>
+          <text x="230" y="210" text-anchor="middle" font-size="8.8" fill="#565e6d">Z = +0.025</text>
+          <text x="230" y="224" text-anchor="middle" font-size="8.8" font-weight="700" fill="#09665c">scale 0.711</text>
+          <rect x="308" y="164" width="136" height="72" rx="7" fill="#fff" stroke="#7c45c8" stroke-width="1.3"/>
+          <text x="376" y="181" text-anchor="middle" font-size="9.8" font-weight="700" fill="#5e2ea3">Layer 3: Halo</text>
+          <text x="376" y="196" text-anchor="middle" font-size="8.8" fill="#2d333d" font-family="ui-monospace, Menlo, monospace">line_strip</text>
+          <text x="376" y="210" text-anchor="middle" font-size="8.8" fill="#565e6d">Z = -0.055</text>
+          <text x="376" y="224" text-anchor="middle" font-size="8.8" font-weight="700" fill="#09665c">scale 0.74</text>
+          <rect x="36" y="250" width="388" height="22" rx="5" fill="#fff8ec" stroke="#b86b14" stroke-width="1.1" stroke-dasharray="3 2"/>
+          <text x="230" y="265" text-anchor="middle" font-size="9.1" font-weight="700" fill="#8f510b" font-family="ui-monospace, Menlo, monospace">r lis_line / lis_pts / lis_ghost → color, size &amp; blend</text>
+          <path d="M92 72 L92 90" stroke="#c8376c" stroke-width="1.6" marker-end="url(#sa-s)"/>
+          <path d="M229 72 L229 90" stroke="#c8376c" stroke-width="1.6" marker-end="url(#sa-s)"/>
+          <path d="M367 72 L367 90" stroke="#09665c" stroke-width="1.6" marker-end="url(#sa-t)"/>
+          <path d="M230 136 L230 162" stroke="#09665c" stroke-width="1.7" marker-end="url(#sa-t)"/>
+          <path d="M230 148 L84 148 L84 162" fill="none" stroke="#09665c" stroke-width="1.6" marker-end="url(#sa-t)"/>
+          <path d="M230 148 L376 148 L376 162" fill="none" stroke="#09665c" stroke-width="1.6" marker-end="url(#sa-t)"/>
+          <path d="M84 250 L84 238" stroke="#b86b14" stroke-width="1.2" stroke-dasharray="3 2" marker-end="url(#sa-a)"/>
+          <path d="M230 250 L230 238" stroke="#b86b14" stroke-width="1.2" stroke-dasharray="3 2" marker-end="url(#sa-a)"/>
+          <path d="M376 250 L376 238" stroke="#b86b14" stroke-width="1.2" stroke-dasharray="3 2" marker-end="url(#sa-a)"/>
+        </svg>
+      </div></div>
+      <div>
+        <table class="io">
+          <thead><tr><th>Port</th><th>Type</th><th>Description</th></tr></thead>
+          <tbody>
+            <tr><td><code>In 1</code></td><td>signal + bang</td><td>Dry <code>Voice X~</code> and 60 fps render bang</td></tr>
+            <tr><td><code>In 2</code></td><td>signal</td><td>Dry <code>Voice Y~</code></td></tr>
+          </tbody>
+        </table>
+        <ul class="notes">
+          <li><strong>Why <code>jit.catch~ 3</code> with <code>sig~ 0.</code>:</strong> <code>jit.gl.mesh</code> expects 3-plane <code>(x, y, z)</code> vertex positions. Fixing Z to constant zero preserves pure 2D Lissajous math while feeding valid 3D vertices.</li>
+          <li><strong>Perspective scale matching:</strong> from the default camera at <code>z = 2.0</code>, scaling layers by <code>0.72 × (2.0 - z_layer) / 2.0</code> aligns all three layers exactly on screen in front view (<code>0.711</code>, <code>0.72</code>, <code>0.74</code>), then reveals crisp depth separation upon camera rotation.</li>
+        </ul>
+      </div>
+    </div>
+    <figure class="cap">
+      <img src="assets/sub_audio_to_3d.png" alt="Inside p audio_to_3d in Max 9">
+      <figcaption>Actual Max 9 interior of <code>p audio_to_3d</code> showing <code>jit.catch~ 3</code>, <code>sig~ 0.</code>, and the three <code>jit.gl.mesh</code> layers.</figcaption>
+    </figure>
+  </section>
+
+  <!-- ==================== 7. THEMES ==================== -->
+  <section class="mod-card" id="tab-themes">
+    <div class="mod-head">
+      <span class="mod-pill pill-amber">Module 07 · Visual Styling</span>
+      <span class="stat-chip">1 inlet / 0 outlets</span>
+    </div>
+    <h2><code>p themes</code> — Centralized Multi-Send Palette Styling</h2>
+    <p class="lead amber">Routes four preset symbols (<code>sakura</code>, <code>aurora</code>, <code>peach</code>, <code>prism</code>) into multi-send message boxes (<code>;</code>) to update background color, mesh RGBA, point size, and blend mode atomically.</p>
+
+    <div class="theme-grid">
+      <div class="swatch">
+        <div class="swatch-bar" style="background:#f8f3fc;">
+          <span class="swatch-dot" style="background:#eb468c;"></span>
+          <span class="swatch-dot" style="background:#7a4de8;"></span>
+        </div>
+        <div class="swatch-name">sakura</div>
+        <div class="swatch-meta">Light lavender · alphablend</div>
+      </div>
+      <div class="swatch">
+        <div class="swatch-bar" style="background:#0d0e1a;">
+          <span class="swatch-dot" style="background:#2de3d1;"></span>
+          <span class="swatch-dot" style="background:#a66cff;"></span>
+        </div>
+        <div class="swatch-name">aurora</div>
+        <div class="swatch-meta">Deep navy · additive glow</div>
+      </div>
+      <div class="swatch">
+        <div class="swatch-bar" style="background:#fff6ef;">
+          <span class="swatch-dot" style="background:#f06c42;"></span>
+          <span class="swatch-dot" style="background:#eb9c38;"></span>
+        </div>
+        <div class="swatch-name">peach</div>
+        <div class="swatch-meta">Warm cream · alphablend</div>
+      </div>
+      <div class="swatch">
+        <div class="swatch-bar" style="background:#091322;">
+          <span class="swatch-dot" style="background:#54d2ff;"></span>
+          <span class="swatch-dot" style="background:#ff70c8;"></span>
+        </div>
+        <div class="swatch-name">prism</div>
+        <div class="swatch-meta">Midnight cyan · additive glow</div>
+      </div>
+    </div>
+
+    <table class="io">
+      <thead><tr><th>Wireless Target</th><th>Receiver Subpatch</th><th>Controlled Attributes</th></tr></thead>
+      <tbody>
+        <tr><td><code>lis_world</code></td><td><code>p stage_3d</code></td><td><code>erase_color R G B A</code></td></tr>
+        <tr><td><code>lis_line</code></td><td><code>p audio_to_3d</code> (Layer 1)</td><td><code>gl_color</code>, <code>blend_enable</code>, <code>blend</code> (<code>alphablend</code> / <code>add</code>)</td></tr>
+        <tr><td><code>lis_pts</code></td><td><code>p audio_to_3d</code> (Layer 2)</td><td><code>gl_color</code>, <code>point_size</code>, <code>blend</code></td></tr>
+        <tr><td><code>lis_ghost</code></td><td><code>p audio_to_3d</code> (Layer 3)</td><td><code>gl_color</code>, <code>blend</code></td></tr>
+      </tbody>
+    </table>
+
+    <figure class="cap">
+      <img src="assets/themes_grid.png" alt="Four visual themes in 3D view">
+      <figcaption>Live Max 9 captures of all four themes in angled 3D view, highlighting the three Z-offset mesh layers.</figcaption>
+    </figure>
+  </section>
+
+  <footer class="foot">
+    <span>lissajous-fm — Subpatch Architecture Explorer</span>
+    <span>Back to: <a href="concepts.html">← Interactive Concepts</a></span>
+  </footer>
+</div>
+
+<script>
+const tabs = document.querySelectorAll('.tab-btn');
+const cards = document.querySelectorAll('section.mod-card');
+const toggleAllBtn = document.getElementById('toggleAll');
+
+function activateTab(id) {
+  document.body.classList.remove('show-all');
+  toggleAllBtn.classList.remove('active');
+  toggleAllBtn.textContent = 'Show All Modules';
+  tabs.forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  cards.forEach(c => c.classList.toggle('active', c.id === 'tab-' + id));
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+tabs.forEach(btn => btn.addEventListener('click', () => activateTab(btn.dataset.tab)));
+
+document.querySelectorAll('.clickable-node').forEach(node => {
+  node.addEventListener('click', () => activateTab(node.dataset.jump));
+});
+
+toggleAllBtn.addEventListener('click', () => {
+  const showAll = document.body.classList.toggle('show-all');
+  toggleAllBtn.classList.toggle('active', showAll);
+  toggleAllBtn.textContent = showAll ? 'Single Tab Mode' : 'Show All Modules';
+});
+</script>
+</body>
+</html>

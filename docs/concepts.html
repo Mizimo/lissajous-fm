@@ -1,0 +1,1036 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Concepts — lissajous-fm</title>
+<style>
+  :root {
+    --bg: #f8f9fc;
+    --surface: #ffffff;
+    --ink: #1c202a;
+    --muted: #586174;
+    --line: #dfe4ee;
+    --purple: #5b4bd6;
+    --purple-soft: #f3f1fd;
+    --rose: #c8376c;
+    --rose-soft: #fdf2f6;
+    --teal: #0d8578;
+    --teal-soft: #eefaf7;
+    --amber: #b86b14;
+    --amber-soft: #fdf7ec;
+    --radius: 14px;
+    --shadow: 0 4px 18px rgba(24, 32, 54, 0.05);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 0 18px 64px;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+    font-size: 14.5px;
+    line-height: 1.65;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; }
+
+  /* Top Navigation */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding: 16px 0;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 24px;
+  }
+  .brand {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--ink);
+    text-decoration: none;
+  }
+  .nav-links { display: flex; gap: 6px; flex-wrap: wrap; }
+  .nav-links a {
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+    padding: 6px 12px;
+    border-radius: 8px;
+    transition: background 0.14s, color 0.14s;
+  }
+  .nav-links a:hover { background: #eceff6; color: var(--ink); }
+  .nav-links a.current { background: var(--purple-soft); color: var(--purple); }
+
+  header.hero { margin-bottom: 22px; }
+  h1 { margin: 0 0 8px; font-size: 26px; font-weight: 750; letter-spacing: -0.02em; }
+  .sub { margin: 0; max-width: 760px; color: var(--muted); font-size: 14.5px; }
+
+  /* Section Jump Bar */
+  .roadmap {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 8px;
+    margin-bottom: 22px;
+  }
+  @media (max-width: 820px) { .roadmap { grid-template-columns: repeat(2, 1fr); } }
+  .rm-item {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    text-decoration: none;
+    color: var(--ink);
+    font-size: 12.8px;
+    font-weight: 700;
+    transition: border-color 0.14s, transform 0.14s;
+  }
+  .rm-item:hover { border-color: var(--purple); transform: translateY(-1px); }
+  .rm-item span { display: block; font-size: 11.4px; color: var(--muted); font-weight: 500; margin-top: 2px; }
+
+  /* Step Card */
+  .step {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 22px 24px;
+    margin-bottom: 20px;
+    box-shadow: var(--shadow);
+  }
+  .step-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+  .step-badge {
+    font-size: 11.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 3px 10px;
+    border-radius: 6px;
+    background: var(--purple-soft);
+    color: var(--purple);
+  }
+  .step-badge.rose { background: var(--rose-soft); color: var(--rose); }
+  .step-badge.teal { background: var(--teal-soft); color: var(--teal); }
+  .step-badge.amber { background: var(--amber-soft); color: var(--amber); }
+
+  .max-chip {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: #232836;
+    color: #e6ebf5;
+  }
+  .step h2 { margin: 0 0 8px; font-size: 19px; font-weight: 700; letter-spacing: -0.01em; }
+  .lead {
+    margin: 0 0 16px;
+    font-size: 13.8px;
+    color: var(--ink);
+    background: var(--purple-soft);
+    border-left: 3px solid var(--purple);
+    padding: 10px 14px;
+    border-radius: 0 8px 8px 0;
+  }
+  .lead.rose { border-left-color: var(--rose); background: var(--rose-soft); }
+  .lead.teal { border-left-color: var(--teal); background: var(--teal-soft); }
+  .lead.amber { border-left-color: var(--amber); background: var(--amber-soft); }
+
+  .split {
+    display: grid;
+    grid-template-columns: 1.24fr 0.96fr;
+    gap: 18px;
+    align-items: center;
+  }
+  @media (max-width: 840px) { .split { grid-template-columns: 1fr; } }
+
+  .canvas-box {
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    background: #f5f6fb;
+  }
+  .canvas-box canvas { display: block; width: 100%; height: auto; }
+
+  .ctrl-panel { display: flex; flex-direction: column; gap: 10px; }
+  .btn-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  button {
+    font-family: inherit;
+    font-size: 12.4px;
+    font-weight: 600;
+    border: 1px solid #cfd6e4;
+    background: #fff;
+    color: var(--ink);
+    padding: 6px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: background 0.14s, border-color 0.14s, color 0.14s;
+  }
+  button:hover { border-color: var(--purple); color: var(--purple); }
+  button.on { background: var(--purple); color: #fff; border-color: var(--purple); }
+  button.rose.on { background: var(--rose); color: #fff; border-color: var(--rose); }
+  button.teal.on { background: var(--teal); color: #fff; border-color: var(--teal); }
+  button.amber.on { background: var(--amber); color: #fff; border-color: var(--amber); }
+  button.primary {
+    background: #1f2433;
+    color: #fff;
+    border-color: #1f2433;
+  }
+  button.primary:hover { background: #343d54; color: #fff; border-color: #343d54; }
+
+  .slider-box {
+    background: #fafbfd;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+  .slider-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .val-tag { font-family: ui-monospace, "SF Mono", Menlo, monospace; color: var(--rose); font-weight: 700; font-size: 12px; }
+  input[type=range] { width: 100%; accent-color: var(--purple); cursor: pointer; }
+
+  .note-box {
+    font-size: 12.8px;
+    color: var(--muted);
+    background: #fafbfd;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    line-height: 1.58;
+  }
+  .note-box strong { color: var(--ink); }
+  code {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 11.8px;
+    background: #eef1f7;
+    color: #29334d;
+    padding: 1px 5px;
+    border-radius: 4px;
+  }
+
+  /* Signal Flow Chain in Step 5 */
+  .synth-flow {
+    background: #fafbfd;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 14px;
+    margin-bottom: 16px;
+  }
+  .sf-title {
+    font-size: 12.4px;
+    font-weight: 700;
+    color: var(--ink);
+    margin: 0 0 10px;
+  }
+  .sf-chain {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .sf-box {
+    flex: 1;
+    min-width: 160px;
+    background: #fff;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .sf-box.fork { border-color: #8fd2c8; background: var(--teal-soft); }
+  .sf-tag { font-size: 10.6px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--purple); }
+  .sf-box.fork .sf-tag { color: var(--teal); }
+  .sf-name { font-size: 13px; font-weight: 700; color: var(--ink); }
+  .sf-obj {
+    font-family: ui-monospace, "SF Mono", Menlo, monospace;
+    font-size: 10.6px;
+    background: #232836;
+    color: #e6ebf5;
+    padding: 2px 6px;
+    border-radius: 4px;
+    align-self: flex-start;
+  }
+  .sf-desc { font-size: 11.8px; color: var(--muted); line-height: 1.48; }
+  .sf-arrow {
+    display: flex;
+    align-items: center;
+    font-size: 15px;
+    font-weight: 700;
+    color: #9ba5b8;
+  }
+  .callout-pro {
+    margin-top: 10px;
+    background: var(--teal-soft);
+    border: 1px solid #b5e3dc;
+    border-left: 3px solid var(--teal);
+    border-radius: 8px;
+    padding: 9px 12px;
+    font-size: 12.6px;
+    color: #134e47;
+  }
+
+  footer.foot {
+    margin-top: 28px;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    font-size: 12.6px;
+    color: var(--muted);
+  }
+  footer.foot a { color: var(--purple); text-decoration: none; font-weight: 600; }
+  footer.foot a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <nav class="topbar">
+    <a class="brand" href="https://github.com/Mizimo/lissajous-fm">lissajous-fm</a>
+    <div class="nav-links">
+      <a href="https://github.com/Mizimo/lissajous-fm">Repository</a>
+      <a href="concepts.html" class="current">Interactive Concepts</a>
+      <a href="architecture.html">Subpatch Architecture</a>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <h1>Acoustic &amp; Visual Concepts</h1>
+    <p class="sub">Interactive Web Audio and Canvas demonstrations of the five mechanisms inside <code>lissajous_fm.maxpat</code>: sine oscillation, interval ratios, XY Lissajous plotting, cents-based detuning with phase sync, and 2-operator FM synthesis with a pre-delay visual tap.</p>
+  </header>
+
+  <nav class="roadmap">
+    <a class="rm-item" href="#s1">01 Frequency<span>Oscillation rate (Hz)</span></a>
+    <a class="rm-item" href="#s2">02 Interval Ratios<span>Peak alignment</span></a>
+    <a class="rm-item" href="#s3">03 Lissajous Plot<span>Orthogonal X/Y trace</span></a>
+    <a class="rm-item" href="#s4">04 Detune &amp; Phase<span>Beats, cents, 0°/90°</span></a>
+    <a class="rm-item" href="#s5">05 2-Op FM Synth<span>Sidebands &amp; dry tap</span></a>
+  </nav>
+
+  <!-- ==================== 01 FREQUENCY ==================== -->
+  <section class="step" id="s1">
+    <div class="step-head">
+      <span class="step-badge">01 / Signal Basics</span>
+      <span class="max-chip">cycle~</span>
+    </div>
+    <h2>Frequency as Periodic Oscillation</h2>
+    <p class="lead">A pure tone is a single value oscillating smoothly between <code>-1</code> and <code>+1</code>. Its frequency in Hertz (Hz) is the number of complete cycles per second: higher frequency yields denser cycles and higher perceived pitch.</p>
+    <div class="split">
+      <div class="canvas-box"><canvas id="c1" width="600" height="190"></canvas></div>
+      <div class="ctrl-panel">
+        <div class="slider-box">
+          <div class="slider-row"><span>Oscillator Frequency</span><span class="val-tag" id="v1">C4 · 262 Hz</span></div>
+          <input id="r1" type="range" min="220" max="587" value="262">
+        </div>
+        <div class="btn-row">
+          <button id="b1Play" class="primary">Play Tone</button>
+          <button class="b1set" data-hz="261.63" data-lbl="C4 · 262 Hz">C4 (262 Hz)</button>
+          <button class="b1set" data-hz="392.00" data-lbl="G4 · 392 Hz">G4 (392 Hz)</button>
+          <button class="b1set" data-hz="523.25" data-lbl="C5 · 523 Hz">C5 (523 Hz)</button>
+        </div>
+        <div class="note-box">
+          <strong>In the Max patch:</strong> each voice uses a <code>cycle~</code> sine oscillator driven by <code>mtof</code> and smoothed over 30 ms via <code>line~</code>. Rather than panning voices hard left/right, both voices sum to center for audio while driving the horizontal (X) and vertical (Y) axes independently for display.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 02 INTERVAL RATIOS ==================== -->
+  <section class="step" id="s2">
+    <div class="step-head">
+      <span class="step-badge rose">02 / Pitch Relationships</span>
+      <span class="max-chip">kslider → p pitch_ctrl (mtof)</span>
+    </div>
+    <h2>Interval Ratios and Simultaneous Peaks</h2>
+    <p class="lead rose">When two oscillators sound together, simple integer frequency ratios (such as <code>2:3</code> for a just perfect fifth or <code>4:5</code> for a just major third) realign their wave peaks frequently. Complex ratios such as <code>5:7</code> require many cycles before peaks coincide.</p>
+    <div class="split">
+      <div class="canvas-box"><canvas id="c2" width="600" height="205"></canvas></div>
+      <div class="ctrl-panel">
+        <div class="btn-row">
+          <button class="b2r rose" data-a="1" data-b="1" data-n="Unison (1:1): Voice X and Voice Y align on every cycle.">1:1 Unison</button>
+          <button class="b2r rose" data-a="1" data-b="2" data-n="Octave (1:2): 1 cycle of Voice X equals 2 cycles of Voice Y.">1:2 Octave</button>
+          <button class="b2r rose on" data-a="2" data-b="3" data-n="Just Perfect 5th (2:3): 2 cycles of Voice X equal 3 cycles of Voice Y.">2:3 Perfect 5th</button>
+          <button class="b2r rose" data-a="4" data-b="5" data-n="Just Major 3rd (4:5): 4 cycles of Voice X equal 5 cycles of Voice Y.">4:5 Major 3rd</button>
+          <button class="b2r rose" data-a="5" data-b="7" data-n="Tritone approx. (5:7): peaks only coincide once every 5 root cycles.">5:7 Tritone</button>
+        </div>
+        <div class="btn-row"><button id="b2Play" class="primary">Play Two-Voice Interval</button></div>
+        <div class="note-box" id="t2">
+          <strong>Current interval:</strong> Just Perfect 5th (2:3): 2 cycles of Voice X equal 3 cycles of Voice Y.<br>
+          <strong>Connection to geometry:</strong> the frequency ratio <code>f_x : f_y</code> directly sets the number of horizontal and vertical lobes in a Lissajous figure.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 03 LISSAJOUS PLOT ==================== -->
+  <section class="step" id="s3">
+    <div class="step-head">
+      <span class="step-badge teal">03 / Orthogonal Plotting</span>
+      <span class="max-chip">jit.catch~ 3 (X~, Y~, sig~ 0.) → jit.gl.mesh</span>
+    </div>
+    <h2>Constructing a Lissajous Curve from Two Audio Signals</h2>
+    <p class="lead teal">Place Voice X on the horizontal axis and Voice Y on the vertical axis. At every audio sample, the pair <code>(X(t), Y(t))</code> locates one point in the plane. At audio frequencies, 1024 consecutive samples (~21 ms at 48 kHz) trace out the complete closed figure.</p>
+    <div class="split">
+      <div class="canvas-box"><canvas id="c3" width="600" height="265"></canvas></div>
+      <div class="ctrl-panel">
+        <div class="btn-row">
+          <button class="b3r teal" data-a="1" data-b="1">1:1 Unison</button>
+          <button class="b3r teal" data-a="1" data-b="2">1:2 Octave</button>
+          <button class="b3r teal on" data-a="2" data-b="3">2:3 Perfect 5th</button>
+          <button class="b3r teal" data-a="4" data-b="5">4:5 Major 3rd</button>
+          <button class="b3r teal" data-a="5" data-b="7">5:7 Tritone</button>
+        </div>
+        <div class="btn-row">
+          <button id="b3Slow" class="on">Slow Trace</button>
+          <button id="b3Fast">Full Audio Speed</button>
+        </div>
+        <div class="note-box">
+          <strong>Planar waveform (<code>Z = 0</code>):</strong> in <code>p audio_to_3d</code>, inlet 3 of <code>jit.catch~ 3</code> is fixed to <code>sig~ 0.</code> so no synthetic Z waveform distorts the XY relationship. Playing only Voice X draws a horizontal line; playing only Voice Y draws a vertical line. Three perspective-matched <code>jit.gl.mesh</code> layers (<code>Z = +0.025 / 0 / -0.055</code>) separate cleanly only when you rotate the camera.
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 04 DETUNE & PHASE SYNC ==================== -->
+  <section class="step" id="s4">
+    <div class="step-head">
+      <span class="step-badge amber">04 / Tuning Beats &amp; Phase Alignment</span>
+      <span class="max-chip">Detune (cents) → / 100. → mtof ｜ Phase Sync 0° / 90°</span>
+    </div>
+    <h2>Cents-Based Detune, Equal-Temperament Beats, and Phase Sync</h2>
+    <p class="lead amber">In 12-tone equal temperament, a fifth (<code>700 cents</code>) is <code>1.955 cents</code> narrower than a just <code>3:2</code> ratio, and a major third (<code>400 cents</code>) is <code>13.686 cents</code> wider than <code>5:4</code>. That ratio mismatch makes the relative phase drift continuously—causing the figure to rotate—until cents detune restores the exact ratio.</p>
+    <div class="split">
+      <div class="canvas-box"><canvas id="c4" width="600" height="225"></canvas></div>
+      <div class="ctrl-panel">
+        <div class="btn-row">
+          <button class="b4iv amber on" data-iv="p5">P5 (C4+G4)</button>
+          <button class="b4iv amber" data-iv="m3">Maj3 (C4+E4)</button>
+          <button class="b4iv amber" data-iv="uni">Unison (C4+C4)</button>
+        </div>
+        <div class="slider-box">
+          <div class="slider-row"><span>Voice Y Detune (cents)</span><span class="val-tag" id="v4">0.00 cents</span></div>
+          <input id="r4" type="range" min="-25" max="25" step="0.01" value="0">
+        </div>
+        <div class="btn-row">
+          <button class="b4c" data-c="0">0.00 (12-TET)</button>
+          <button class="b4c" data-c="1.96">+1.96 (Just P5)</button>
+          <button class="b4c" data-c="-13.69">-13.69 (Just M3)</button>
+        </div>
+        <div class="btn-row">
+          <button id="b4Ph0" class="teal">Phase Sync 0° (Line)</button>
+          <button id="b4Ph90" class="teal">Phase Sync 90° (Circle)</button>
+          <button id="b4Play" class="primary">Play Beats</button>
+        </div>
+        <div class="note-box" id="t4">
+          <strong>Why cents instead of Hz:</strong> equal-temperament error is a constant pitch ratio across octaves. Because Max's <code>mtof</code> accepts fractional MIDI notes, <code>MIDI_Y + (cents / 100.)</code> stops rotation in any key without <code>expr</code>. On Unison (<code>60 60</code>), <code>Phase Sync</code> sends <code>cycle~ reset 0.</code> (45° diagonal) or <code>0.25</code> on Voice Y's carrier (unit circle).
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 05 FM SYNTH & PRE-DELAY TAP ==================== -->
+  <section class="step" id="s5">
+    <div class="step-head">
+      <span class="step-badge rose">05 / Synthesis &amp; Routing</span>
+      <span class="max-chip">p env_adsr → p fm_synth → p stereo_delay</span>
+    </div>
+    <h2>2-Operator Linear FM and the Pre-Delay Visual Tap</h2>
+    <p class="lead rose">To expand both timbre and curve geometry beyond plain sine waves, each voice runs a 2-operator linear FM core (<code>f_inst = f_c + (I · f_c) cos(2π H f_c t)</code>) shaped by an independent envelope and hold path. The dry signal forks to <code>p audio_to_3d</code> before entering the stereo delay.</p>
+
+    <div class="synth-flow">
+      <p class="sf-title">Signal Chain in <code>lissajous_fm.maxpat</code></p>
+      <div class="sf-chain">
+        <div class="sf-box">
+          <span class="sf-tag">Stage 1</span>
+          <span class="sf-name">Pitch &amp; Smoothing</span>
+          <span class="sf-obj">mtof → $1 30 → line~</span>
+          <span class="sf-desc">Converts MIDI X and fractional MIDI Y to Hz, with 30 ms portamento to prevent pitch clicks.</span>
+        </div>
+        <div class="sf-arrow">→</div>
+        <div class="sf-box">
+          <span class="sf-tag">Stage 2</span>
+          <span class="sf-name">2-Op FM Core</span>
+          <span class="sf-obj">Mod → *~ (I·fc) → +~ → Car</span>
+          <span class="sf-desc">Ratio <code>H</code> controls harmonic vs. inharmonic partials; Depth <code>I</code> folds both spectrum and Lissajous geometry.</span>
+        </div>
+        <div class="sf-arrow">→</div>
+        <div class="sf-box">
+          <span class="sf-tag">Stage 3</span>
+          <span class="sf-name">Envelope &amp; Hold</span>
+          <span class="sf-obj">function → gate 2 → line~</span>
+          <span class="sf-desc">Shared 1200 ms curve routed independently to X and Y, summed with per-voice <code>Hold</code> (50 ms fade, clamped <code>0..1</code>).</span>
+        </div>
+        <div class="sf-arrow">→</div>
+        <div class="sf-box fork">
+          <span class="sf-tag">Visual Fork</span>
+          <span class="sf-name">Pre-Delay Dry Tap</span>
+          <span class="sf-obj">jit.catch~ 3 @mode 3</span>
+          <span class="sf-desc">Captures enveloped dry <code>(X~, Y~, 0)</code> before delay echoes so curves remain sharp while breathing with the envelope.</span>
+        </div>
+        <div class="sf-arrow">→</div>
+        <div class="sf-box">
+          <span class="sf-tag">Stage 4</span>
+          <span class="sf-name">Center Mix &amp; Delay</span>
+          <span class="sf-obj">(X+Y)*0.5 → tapout~ 240/360</span>
+          <span class="sf-desc">Centers both voices, applies asymmetric L 240 ms / R 360 ms delay (feedback <code>0.35</code>), trims, and clips at <code>±0.95</code>.</span>
+        </div>
+      </div>
+      <div class="callout-pro">
+        <strong>Decoupling audio space from visual geometry:</strong> tapping <code>X~</code> and <code>Y~</code> after the envelope but before <code>p stereo_delay</code> prevents delayed repeats from smearing the phase trajectory on screen, while keeping audio output centered and spacious even when soloing one voice.
+      </div>
+    </div>
+
+    <div class="split">
+      <div class="canvas-box"><canvas id="c5" width="600" height="235"></canvas></div>
+      <div class="ctrl-panel">
+        <div class="btn-row">
+          <button id="b5Play" class="primary">Trigger Note (C4 + G4)</button>
+          <button id="b5Mode" class="teal">Envelope: One-Shot</button>
+          <button id="b5Echo" class="on">Delay (240/360 ms): On</button>
+        </div>
+        <div class="slider-box">
+          <div class="slider-row"><span>Modulator Ratio (<code>H = fm / fc</code>)</span><span class="val-tag" id="v5h">2.0 (Glass Bell)</span></div>
+          <div class="btn-row" style="margin-top:4px;">
+            <button class="b5h" data-h="1.0" data-l="1.0 (Warm Harmonic)">1.0</button>
+            <button class="b5h on" data-h="2.0" data-l="2.0 (Glass Bell)">2.0</button>
+            <button class="b5h" data-h="3.0" data-l="3.0 (Hollow / Music Box)">3.0</button>
+            <button class="b5h" data-h="1.414" data-l="1.414 (Inharmonic Metallic)">1.414</button>
+          </div>
+        </div>
+        <div class="slider-box">
+          <div class="slider-row"><span>FM Depth (<code>I</code>, default 0.45)</span><span class="val-tag" id="v5i">0.45</span></div>
+          <input id="r5i" type="range" min="0" max="200" value="45">
+        </div>
+        <div class="slider-box">
+          <div class="slider-row"><span>Envelope Duration (patch default 1.20 s)</span><span class="val-tag" id="v5d">1.20 s</span></div>
+          <input id="r5d" type="range" min="30" max="220" value="120">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <span>lissajous-fm — Interactive Concepts Guide</span>
+    <span>Next: <a href="architecture.html">Explore the 7-Subpatch Architecture →</a></span>
+  </footer>
+</div>
+
+<script>
+// ========== Shared Web Audio Engine ==========
+let AC = null;
+function ac() {
+  if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+  if (AC.state === 'suspended') AC.resume();
+  return AC;
+}
+function playSineCenter(freqs, dur = 1.0) {
+  const ctx = ac(), now = ctx.currentTime;
+  const gainEach = 0.14 / Math.sqrt(freqs.length);
+  freqs.forEach(f => {
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(f, now);
+    g.gain.setValueAtTime(0.0008, now);
+    g.gain.linearRampToValueAtTime(gainEach, now + 0.015);
+    g.gain.setValueAtTime(gainEach, now + Math.max(0.05, dur - 0.18));
+    g.gain.exponentialRampToValueAtTime(0.0006, now + dur);
+    o.connect(g);
+    g.connect(ctx.destination);
+    o.start(now);
+    o.stop(now + dur + 0.05);
+  });
+}
+
+// Matches p fm_synth + p stereo_delay: linear FM (delta_f = I * fc) summed to center -> L 240ms / R 360ms delay
+function playLinearFM(f1, f2, ratioH, depthI, relSec, echoOn, holdOn) {
+  const ctx = ac(), now = ctx.currentTime;
+  const centerMix = ctx.createGain();
+  centerMix.gain.value = 0.5;
+
+  const dryOut = ctx.createGain();
+  dryOut.gain.value = 0.48;
+  centerMix.connect(dryOut);
+  dryOut.connect(ctx.destination);
+
+  if (echoOn) {
+    const dL = ctx.createDelay(1.0), dR = ctx.createDelay(1.0);
+    dL.delayTime.value = 0.24;
+    dR.delayTime.value = 0.36;
+    const fbL = ctx.createGain(), fbR = ctx.createGain();
+    fbL.gain.value = 0.35;
+    fbR.gain.value = 0.35;
+    const wetL = ctx.createGain(), wetR = ctx.createGain();
+    wetL.gain.value = 0.22;
+    wetR.gain.value = 0.22;
+    const panL = ctx.createStereoPanner(), panR = ctx.createStereoPanner();
+    panL.pan.value = -0.85;
+    panR.pan.value = 0.85;
+
+    centerMix.connect(dL);
+    centerMix.connect(dR);
+    dL.connect(fbL); fbL.connect(dL);
+    dR.connect(fbR); fbR.connect(dR);
+    dL.connect(wetL); wetL.connect(panL); panL.connect(ctx.destination);
+    dR.connect(wetR); wetR.connect(panR); panR.connect(ctx.destination);
+  }
+
+  [f1, f2].forEach(freq => {
+    const car = ctx.createOscillator();
+    const mod = ctx.createOscillator();
+    const modGain = ctx.createGain();
+    const envGain = ctx.createGain();
+
+    car.type = 'sine';
+    mod.type = 'sine';
+    car.frequency.setValueAtTime(freq, now);
+    mod.frequency.setValueAtTime(freq * ratioH, now);
+    modGain.gain.setValueAtTime(freq * depthI, now);
+
+    envGain.gain.setValueAtTime(0.0008, now);
+    envGain.gain.linearRampToValueAtTime(0.28, now + 0.015);
+    if (holdOn) {
+      envGain.gain.setValueAtTime(0.24, now + Math.max(0.25, relSec - 0.2));
+      envGain.gain.exponentialRampToValueAtTime(0.0008, now + relSec);
+    } else {
+      envGain.gain.exponentialRampToValueAtTime(0.0008, now + relSec);
+    }
+
+    mod.connect(modGain);
+    modGain.connect(car.frequency);
+    car.connect(envGain);
+    envGain.connect(centerMix);
+
+    car.start(now);
+    mod.start(now);
+    car.stop(now + relSec + 0.08);
+    mod.stop(now + relSec + 0.08);
+  });
+}
+
+// ========== STEP 1: FREQUENCY ==========
+const c1 = document.getElementById('c1').getContext('2d');
+const r1 = document.getElementById('r1'), v1 = document.getElementById('v1');
+let hz1 = 261.63;
+const NOTES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+function noteName(hz) {
+  const m = Math.round(69 + 12 * Math.log2(hz / 440));
+  return NOTES[((m % 12) + 12) % 12] + (Math.floor(m / 12) - 1);
+}
+r1.oninput = () => {
+  hz1 = parseFloat(r1.value);
+  v1.textContent = `${noteName(hz1)} · ${Math.round(hz1)} Hz`;
+};
+document.getElementById('b1Play').onclick = () => playSineCenter([hz1], 0.9);
+document.querySelectorAll('.b1set').forEach(b => b.onclick = () => {
+  hz1 = parseFloat(b.dataset.hz);
+  r1.value = Math.round(hz1);
+  v1.textContent = b.dataset.lbl;
+  playSineCenter([hz1], 0.9);
+});
+function drawS1(t) {
+  const W = 600, H = 190, cy = H / 2 + 4;
+  c1.fillStyle = '#f6f7fb'; c1.fillRect(0, 0, W, H);
+  c1.strokeStyle = 'rgba(91,75,214,0.18)'; c1.lineWidth = 1;
+  c1.beginPath(); c1.moveTo(72, cy); c1.lineTo(W - 18, cy); c1.stroke();
+
+  const cycles = (hz1 / 261.63) * 3.0;
+  const speed = (hz1 / 261.63) * 3.0;
+  c1.strokeStyle = '#5b4bd6'; c1.lineWidth = 2.6; c1.beginPath();
+  for (let i = 0; i <= 260; i++) {
+    const p = i / 260;
+    const x = 76 + p * (W - 96);
+    const y = cy - Math.sin(p * Math.PI * 2 * cycles - t * speed) * 54;
+    if (i === 0) c1.moveTo(x, y); else c1.lineTo(x, y);
+  }
+  c1.stroke();
+
+  const dotY = cy - Math.sin(-t * speed) * 54;
+  c1.strokeStyle = 'rgba(200,55,108,0.28)'; c1.lineWidth = 2;
+  c1.beginPath(); c1.moveTo(42, cy - 58); c1.lineTo(42, cy + 58); c1.stroke();
+  c1.fillStyle = '#c8376c';
+  c1.beginPath(); c1.arc(42, dotY, 7.5, 0, Math.PI * 2); c1.fill();
+  c1.strokeStyle = 'rgba(200,55,108,0.45)'; c1.setLineDash([4, 4]);
+  c1.beginPath(); c1.moveTo(50, dotY); c1.lineTo(76, dotY); c1.stroke(); c1.setLineDash([]);
+
+  c1.fillStyle = '#4e586c'; c1.font = '600 11px -apple-system, sans-serif';
+  c1.fillText('Amplitude', 14, 20);
+  c1.fillText('Time →  (higher frequency = denser cycles)', 84, 20);
+}
+
+// ========== STEP 2: INTERVAL RATIOS ==========
+const c2 = document.getElementById('c2').getContext('2d');
+let s2a = 2, s2b = 3;
+document.querySelectorAll('.b2r').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.b2r').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  s2a = parseInt(b.dataset.a, 10); s2b = parseInt(b.dataset.b, 10);
+  document.getElementById('t2').innerHTML =
+    `<strong>Current interval:</strong> ${b.dataset.n}<br><strong>Connection to geometry:</strong> the frequency ratio <code>${s2a}:${s2b}</code> directly sets the horizontal and vertical lobe counts of the Lissajous curve.`;
+  playSineCenter([261.63, 261.63 * (s2b / s2a)], 1.0);
+});
+document.getElementById('b2Play').onclick = () => {
+  playSineCenter([261.63, 261.63 * (s2b / s2a)], 1.1);
+};
+function drawS2(t) {
+  const W = 600, H = 205, span = 528, x0 = 36;
+  const ROOT_CYCLES = 5;
+  c2.fillStyle = '#fdf8fa'; c2.fillRect(0, 0, W, H);
+
+  const cy1 = 78, cy2 = 152, amp = 27;
+  const ratio = s2b / s2a;
+  const alignCycles = [];
+  for (let k = 0; k <= ROOT_CYCLES; k += s2a) alignCycles.push(k);
+
+  const scanP = (t * 0.14) % 1;
+  const scanX = x0 + scanP * span;
+  c2.fillStyle = 'rgba(91,75,214,0.06)';
+  c2.fillRect(scanX - 9, 30, 18, H - 42);
+
+  c2.strokeStyle = 'rgba(13,133,120,0.62)'; c2.lineWidth = 1.8; c2.setLineDash([4, 4]);
+  alignCycles.forEach(k => {
+    const x = x0 + (k / ROOT_CYCLES) * span;
+    c2.beginPath(); c2.moveTo(x, 34); c2.lineTo(x, H - 14); c2.stroke();
+  });
+  c2.setLineDash([]);
+
+  c2.strokeStyle = '#5b4bd6'; c2.lineWidth = 2.3; c2.beginPath();
+  for (let i = 0; i <= 360; i++) {
+    const p = i / 360, u = p * ROOT_CYCLES;
+    const x = x0 + p * span, y = cy1 - Math.cos(u * Math.PI * 2) * amp;
+    if (i === 0) c2.moveTo(x, y); else c2.lineTo(x, y);
+  }
+  c2.stroke();
+
+  c2.strokeStyle = '#c8376c'; c2.lineWidth = 2.3; c2.beginPath();
+  for (let i = 0; i <= 420; i++) {
+    const p = i / 420, u = p * ROOT_CYCLES;
+    const x = x0 + p * span, y = cy2 - Math.cos(u * ratio * Math.PI * 2) * amp;
+    if (i === 0) c2.moveTo(x, y); else c2.lineTo(x, y);
+  }
+  c2.stroke();
+
+  alignCycles.forEach(k => {
+    const x = x0 + (k / ROOT_CYCLES) * span;
+    [cy1 - amp, cy2 - amp].forEach(py => {
+      c2.fillStyle = '#0d8578';
+      c2.beginPath(); c2.arc(x, py, 4.6, 0, Math.PI * 2); c2.fill();
+      c2.strokeStyle = '#fff'; c2.lineWidth = 1.5; c2.stroke();
+    });
+  });
+
+  c2.font = '600 11px -apple-system, sans-serif';
+  c2.fillStyle = '#4434ad'; c2.fillText(`Voice X (5 cycles · ratio ${s2a})`, 36, 20);
+  c2.fillStyle = '#a82658'; c2.fillText(`Voice Y (ratio ${s2b})`, 220, 20);
+  c2.fillStyle = '#0b6b61'; c2.fillText(`Aligned peaks: ${alignCycles.length} in window`, 376, 20);
+}
+
+// ========== STEP 3: LISSAJOUS PLOT ==========
+const c3 = document.getElementById('c3').getContext('2d');
+let s3a = 2, s3b = 3, slow3 = true, penPhase = 0, trail3 = [];
+document.querySelectorAll('.b3r').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.b3r').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  s3a = parseInt(b.dataset.a, 10); s3b = parseInt(b.dataset.b, 10);
+  trail3 = []; penPhase = 0;
+  playSineCenter([261.63, 261.63 * (s3b / s3a)], 0.9);
+});
+document.getElementById('b3Slow').onclick = function() {
+  slow3 = true; trail3 = []; penPhase = 0;
+  this.classList.add('on'); document.getElementById('b3Fast').classList.remove('on');
+};
+document.getElementById('b3Fast').onclick = function() {
+  slow3 = false; this.classList.add('on'); document.getElementById('b3Slow').classList.remove('on');
+};
+function drawS3() {
+  const W = 600, H = 265;
+  const cx = 356, cy = 152, rx = 90, ry = 90;
+  const initPh = (s3a === 1 && s3b === 1) ? Math.PI / 2 : Math.PI / 4;
+
+  c3.fillStyle = '#f3fbf9'; c3.fillRect(0, 0, W, H);
+  c3.strokeStyle = 'rgba(200,55,108,0.16)'; c3.lineWidth = 1.8; c3.beginPath();
+  for (let i = 0; i <= 420; i++) {
+    const a = (i / 420) * Math.PI * 2;
+    const x = cx + Math.sin(s3a * a + initPh) * rx;
+    const y = cy + Math.sin(s3b * a) * ry;
+    if (i === 0) c3.moveTo(x, y); else c3.lineTo(x, y);
+  }
+  c3.stroke();
+
+  c3.strokeStyle = 'rgba(91,75,214,0.34)'; c3.lineWidth = 2.6;
+  c3.beginPath(); c3.moveTo(cx - rx, 36); c3.lineTo(cx + rx, 36); c3.stroke();
+  c3.strokeStyle = 'rgba(200,55,108,0.34)'; c3.lineWidth = 2.6;
+  c3.beginPath(); c3.moveTo(156, cy - ry); c3.lineTo(156, cy + ry); c3.stroke();
+
+  const loopsX = (penPhase / (Math.PI * 2)) * s3a;
+  const loopsY = (penPhase / (Math.PI * 2)) * s3b;
+  c3.font = '600 11px -apple-system, sans-serif';
+  c3.fillStyle = '#4434ad';
+  c3.fillText(slow3 ? `Voice X (horizontal): ${loopsX.toFixed(1)} / ${s3a} cycles` : `Voice X (horizontal): ${s3a} cycles`, cx - 96, 20);
+  c3.fillStyle = '#a82658';
+  c3.fillText('Voice Y (vertical)', 18, cy - 10);
+  c3.fillText(slow3 ? `${loopsY.toFixed(1)} / ${s3b} cycles` : `${s3b} cycles`, 18, cy + 8);
+
+  if (slow3) {
+    penPhase = (penPhase + 0.013) % (Math.PI * 2);
+    if (penPhase < 0.014) trail3 = [];
+    const px = cx + Math.sin(s3a * penPhase + initPh) * rx;
+    const py = cy + Math.sin(s3b * penPhase) * ry;
+    trail3.push({ x: px, y: py });
+    if (trail3.length > 480) trail3.shift();
+    if (trail3.length > 1) {
+      c3.strokeStyle = '#c8376c'; c3.lineWidth = 2.8; c3.beginPath();
+      trail3.forEach((p, i) => i === 0 ? c3.moveTo(p.x, p.y) : c3.lineTo(p.x, p.y));
+      c3.stroke();
+    }
+    c3.strokeStyle = 'rgba(91,75,214,0.45)'; c3.lineWidth = 1.4; c3.setLineDash([4, 4]);
+    c3.beginPath(); c3.moveTo(px, 36); c3.lineTo(px, py); c3.stroke();
+    c3.strokeStyle = 'rgba(200,55,108,0.45)';
+    c3.beginPath(); c3.moveTo(156, py); c3.lineTo(px, py); c3.stroke(); c3.setLineDash([]);
+
+    c3.fillStyle = '#5b4bd6'; c3.beginPath(); c3.arc(px, 36, 6.5, 0, Math.PI * 2); c3.fill();
+    c3.fillStyle = '#c8376c'; c3.beginPath(); c3.arc(156, py, 6.5, 0, Math.PI * 2); c3.fill();
+    c3.fillStyle = '#fff'; c3.strokeStyle = '#0d8578'; c3.lineWidth = 3;
+    c3.beginPath(); c3.arc(px, py, 6.2, 0, Math.PI * 2); c3.fill(); c3.stroke();
+  } else {
+    c3.strokeStyle = 'rgba(200,55,108,0.92)'; c3.lineWidth = 2.8;
+    c3.beginPath();
+    for (let i = 0; i <= 480; i++) {
+      const a = (i / 480) * Math.PI * 2;
+      const x = cx + Math.sin(s3a * a + initPh) * rx;
+      const y = cy + Math.sin(s3b * a) * ry;
+      if (i === 0) c3.moveTo(x, y); else c3.lineTo(x, y);
+    }
+    c3.stroke();
+    c3.fillStyle = '#0b6b61'; c3.font = '600 10.8px -apple-system, sans-serif';
+    c3.fillText('Exact integer ratio (0 beat drift) stays stationary. See section 04 for detune beats.', 18, H - 10);
+  }
+}
+
+// ========== STEP 4: CENTS DETUNE & PHASE SYNC ==========
+const c4 = document.getElementById('c4').getContext('2d');
+const r4 = document.getElementById('r4'), v4 = document.getElementById('v4');
+const IV4 = {
+  p5:  { a: 2, b: 3, midiY: 67, justRatio: 1.5,  justCents: 1.955,   label: 'Perfect 5th (C4+G4)' },
+  m3:  { a: 4, b: 5, midiY: 64, justRatio: 1.25, justCents: -13.686, label: 'Major 3rd (C4+E4)' },
+  uni: { a: 1, b: 1, midiY: 60, justRatio: 1.0,  justCents: 0.0,     label: 'Unison (C4+C4)' }
+};
+let curIv4 = 'p5', cents4 = 0.0, ph4 = Math.PI / 4, phHistory4 = [];
+
+function calcFreqs4() {
+  const iv = IV4[curIv4];
+  const fx = 261.625565; // MIDI 60
+  const fy = 440 * Math.pow(2, (iv.midiY + cents4 / 100 - 69) / 12);
+  const fJust = fx * iv.justRatio;
+  const driftHz = fy - fJust; // relative phase advance rate of Voice Y against exact ratio
+  return { fx, fy, driftHz, iv };
+}
+function setCents4(val) {
+  cents4 = val;
+  r4.value = val;
+  const { driftHz } = calcFreqs4();
+  const sign = cents4 > 0 ? '+' : '';
+  v4.textContent = `${sign}${cents4.toFixed(2)} cents (Δ ${driftHz >= 0 ? '+' : ''}${driftHz.toFixed(2)} Hz)`;
+}
+r4.oninput = () => setCents4(parseFloat(r4.value));
+document.querySelectorAll('.b4iv').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.b4iv').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  curIv4 = b.dataset.iv;
+  phHistory4 = [];
+  if (curIv4 === 'uni') ph4 = Math.PI / 3;
+  setCents4(cents4);
+});
+document.querySelectorAll('.b4c').forEach(b => b.onclick = () => {
+  setCents4(parseFloat(b.dataset.c));
+});
+document.getElementById('b4Ph0').onclick = () => {
+  curIv4 = 'uni';
+  document.querySelectorAll('.b4iv').forEach(x => x.classList.toggle('on', x.dataset.iv === 'uni'));
+  setCents4(0);
+  ph4 = 0;
+  phHistory4 = [0];
+};
+document.getElementById('b4Ph90').onclick = () => {
+  curIv4 = 'uni';
+  document.querySelectorAll('.b4iv').forEach(x => x.classList.toggle('on', x.dataset.iv === 'uni'));
+  setCents4(0);
+  ph4 = Math.PI / 2;
+  phHistory4 = [ph4];
+};
+document.getElementById('b4Play').onclick = () => {
+  const { fx, fy } = calcFreqs4();
+  playSineCenter([fx, fy], 1.5);
+};
+function drawS4(dt) {
+  const W = 600, H = 225, cx = 300, cy = 122;
+  const { driftHz, iv } = calcFreqs4();
+  const isStopped = Math.abs(driftHz) < 0.03;
+
+  if (!isStopped) {
+    ph4 = ((ph4 + driftHz * Math.PI * 2 * dt) % (Math.PI * 2) + Math.PI * 2) % (Math.PI * 2);
+    phHistory4.unshift(ph4);
+    if (phHistory4.length > 5) phHistory4.pop();
+  } else {
+    phHistory4 = [ph4];
+  }
+
+  c4.fillStyle = '#fdf9f2'; c4.fillRect(0, 0, W, H);
+  // Equal radius on Unison so 90 deg is a true circle
+  const rx = curIv4 === 'uni' ? 82 : 140;
+  const ry = curIv4 === 'uni' ? 82 : 76;
+
+  phHistory4.slice().reverse().forEach((ph, idx, arr) => {
+    const isNow = idx === arr.length - 1;
+    const alpha = isNow ? 0.92 : (0.10 + (idx / arr.length) * 0.16);
+    c4.strokeStyle = isNow ? `rgba(184,107,20,${alpha})` : `rgba(200,55,108,${alpha})`;
+    c4.lineWidth = isNow ? 2.6 : 1.3;
+    c4.beginPath();
+    for (let i = 0; i <= 440; i++) {
+      const a = (i / 440) * Math.PI * 2;
+      const x = cx + Math.sin(iv.a * a) * rx;
+      // Note: screen Y grows downward, so negate sin to match standard Cartesian axes (0 deg = +45 deg diagonal)
+      const y = cy - Math.sin(iv.b * a + ph) * ry;
+      if (i === 0) c4.moveTo(x, y); else c4.lineTo(x, y);
+    }
+    c4.stroke();
+  });
+
+  const deg = Math.round((ph4 / (Math.PI * 2)) * 360) % 360;
+  c4.fillStyle = '#8a4c0a'; c4.font = '600 11px -apple-system, sans-serif';
+  const status = isStopped
+    ? `${iv.label} — Locked at δ = ${deg}° (just ratio / zero beat)`
+    : `${iv.label} — Beat drift ${driftHz >= 0 ? '+' : ''}${driftHz.toFixed(2)} Hz · relative phase δ = ${deg}°`;
+  c4.fillText(status, 16, 22);
+}
+
+// ========== STEP 5: 2-OP LINEAR FM SYNTH LAB ==========
+const c5 = document.getElementById('c5').getContext('2d');
+let harm5 = 2.0, fmDepth5 = 0.45, rel5 = 1.2, echo5 = true, hold5 = false, envLevel5 = 0.85;
+const r5i = document.getElementById('r5i'), r5d = document.getElementById('r5d');
+
+function triggerSynth5() {
+  envLevel5 = 1.0;
+  const f1 = 261.63, f2 = 392.00; // C4 + G4 (12-TET default matching patch loadbang)
+  playLinearFM(f1, f2, harm5, fmDepth5, hold5 ? 2.2 : rel5, echo5, hold5);
+}
+document.getElementById('b5Play').onclick = triggerSynth5;
+document.getElementById('b5Mode').onclick = function() {
+  hold5 = !hold5;
+  this.classList.toggle('on', hold5);
+  this.textContent = hold5 ? 'Hold: Sustained (0.85)' : 'Envelope: One-Shot';
+  triggerSynth5();
+};
+document.getElementById('b5Echo').onclick = function() {
+  echo5 = !echo5;
+  this.classList.toggle('on', echo5);
+  this.textContent = echo5 ? 'Delay (240/360 ms): On' : 'Delay (240/360 ms): Off (Dry)';
+  triggerSynth5();
+};
+document.querySelectorAll('.b5h').forEach(b => b.onclick = () => {
+  document.querySelectorAll('.b5h').forEach(x => x.classList.remove('on'));
+  b.classList.add('on');
+  harm5 = parseFloat(b.dataset.h);
+  document.getElementById('v5h').textContent = b.dataset.l;
+  triggerSynth5();
+});
+r5i.oninput = () => {
+  fmDepth5 = parseFloat(r5i.value) / 100;
+  document.getElementById('v5i').textContent = fmDepth5.toFixed(2);
+};
+r5d.oninput = () => {
+  rel5 = parseFloat(r5d.value) / 100;
+  document.getElementById('v5d').textContent = `${rel5.toFixed(2)} s`;
+};
+
+function drawS5(t) {
+  const W = 600, H = 235;
+  if (!hold5) envLevel5 = Math.max(0.24, envLevel5 * (1 - 0.013 / Math.max(0.3, rel5)));
+  else envLevel5 = 0.88;
+
+  // Chowning modulation index beta = (I * fc) / (H * fc) = I / H
+  const beta = fmDepth5 / Math.max(0.25, harm5);
+  c5.fillStyle = '#f6f7fb'; c5.fillRect(0, 0, W, H);
+
+  // Top-left: single-voice FM waveform sin(theta + beta * sin(H * theta))
+  c5.fillStyle = '#fff'; c5.strokeStyle = '#dde2ec'; c5.lineWidth = 1;
+  c5.beginPath(); c5.roundRect(14, 14, 226, 98, 8); c5.fill(); c5.stroke();
+  c5.strokeStyle = '#5b4bd6'; c5.lineWidth = 2.0; c5.beginPath();
+  for (let i = 0; i <= 220; i++) {
+    const p = i / 220, x = 24 + p * 206, theta = p * Math.PI * 4;
+    const y = 72 - Math.sin(theta + beta * Math.sin(harm5 * theta)) * 26;
+    if (i === 0) c5.moveTo(x, y); else c5.lineTo(x, y);
+  }
+  c5.stroke();
+  c5.fillStyle = '#4434ad'; c5.font = '600 10.2px -apple-system, sans-serif';
+  c5.fillText(`FM Waveform (H=${harm5}, I=${fmDepth5.toFixed(2)}, β=${beta.toFixed(2)})`, 22, 30);
+
+  // Bottom-left: Envelope / Hold Contour
+  c5.fillStyle = '#fff'; c5.strokeStyle = '#dde2ec'; c5.lineWidth = 1;
+  c5.beginPath(); c5.roundRect(14, 124, 226, 97, 8); c5.fill(); c5.stroke();
+  c5.fillStyle = '#0b6b61'; c5.font = '600 10.2px -apple-system, sans-serif';
+  c5.fillText(hold5 ? 'Hold Active (0.85 sustained)' : `One-Shot Envelope (${rel5.toFixed(2)} s)`, 24, 140);
+  c5.strokeStyle = '#0d8578'; c5.lineWidth = 2.2; c5.beginPath();
+  if (hold5) {
+    c5.moveTo(26, 206); c5.lineTo(42, 158); c5.lineTo(226, 158);
+  } else {
+    const endX = 56 + (rel5 / 2.2) * 168;
+    c5.moveTo(26, 206); c5.lineTo(38, 152);
+    c5.quadraticCurveTo(38 + (endX - 38) * 0.34, 196, endX, 206);
+    c5.lineTo(228, 206);
+  }
+  c5.stroke();
+
+  // Right panel: Pre-Delay Dry FM Lissajous (2:3 with slow phase drift)
+  const cx = 424, cy = 128;
+  c5.fillStyle = '#a82658'; c5.font = '600 10.6px -apple-system, sans-serif';
+  c5.fillText('Pre-Delay Dry FM Lissajous (sent to jit.catch~ 3)', 260, 26);
+
+  const rx = 118 * envLevel5, ry = 76 * envLevel5;
+  const slowPh = t * 0.44;
+  const spanCycles = Math.abs(harm5 - Math.round(harm5)) > 0.05 ? 3 : 1;
+  const steps = spanCycles * 520;
+  c5.strokeStyle = `rgba(200, 55, 108, ${0.42 + envLevel5 * 0.50})`;
+  c5.lineWidth = 2.1;
+  c5.beginPath();
+  for (let i = 0; i <= steps; i++) {
+    const a = (i / steps) * Math.PI * 2 * spanCycles;
+    const tx = 2 * a;
+    const ty = 3 * a + slowPh;
+    const x = cx + Math.sin(tx + beta * Math.sin(harm5 * tx)) * rx;
+    const y = cy - Math.sin(ty + beta * Math.sin(harm5 * ty)) * ry;
+    if (i === 0) c5.moveTo(x, y); else c5.lineTo(x, y);
+  }
+  c5.stroke();
+}
+
+// ========== Main Animation Loop ==========
+setCents4(0);
+let lastNow = performance.now();
+const t0 = lastNow;
+function loop(now) {
+  const t = (now - t0) / 1000;
+  const dt = Math.min(0.05, (now - lastNow) / 1000);
+  lastNow = now;
+  drawS1(t); drawS2(t); drawS3(); drawS4(dt); drawS5(t);
+  requestAnimationFrame(loop);
+}
+for (let k = 0; k < 110; k++) drawS3();
+drawS1(0.5); drawS2(0.5); drawS4(0.016); drawS5(0.5);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
